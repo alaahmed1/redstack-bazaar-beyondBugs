@@ -1,0 +1,20 @@
+services:
+  db:
+    image: gvenzl/oracle-free:23-slim-faststart
+    ports:
+      - "127.0.0.1:1521:1521"
+    environment:
+      ORACLE_PASSWORD: ${ORACLE_ADMIN_PASSWORD:?Set ORACLE_ADMIN_PASSWORD in bazaar/.env}
+      APP_USER: ${DB_USERNAME:?Set DB_USERNAME in bazaar/.env}
+      APP_USER_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in bazaar/.env}
+    volumes:
+      - oracle-data:/opt/oracle/oradata
+    healthcheck:
+      test: ["CMD", "healthcheck.sh"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+volumes:
+  oracle-data:
