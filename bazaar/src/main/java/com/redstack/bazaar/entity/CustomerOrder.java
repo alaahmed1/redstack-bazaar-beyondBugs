@@ -1,6 +1,5 @@
 package com.redstack.bazaar.entity;
 
-import com.redstack.bazaar.enums.OrderStatus;
 import jakarta.persistence.*;
 
 import java.time.Instant;
@@ -44,7 +43,7 @@ public class CustomerOrder {
     public CustomerOrder(String customerEmail) {
         this.customerEmail = customerEmail;
         this.createdAt = Instant.now();
-        this.status = OrderStatus.COMPLETED;
+        this.status = OrderStatus.PLACED;
     }
 
     /** Attach a line to this order and keep both sides of the relation in sync. */

@@ -14,6 +14,7 @@ import com.redstack.bazaar.repository.VendorProfileRepository;
 import com.redstack.bazaar.service.category.*;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.http.HttpStatus;
@@ -255,6 +256,40 @@ public class ProductService {
     // Calculate extra fee for an order line
     public BigDecimal calculateExtraFee(Category category, BigDecimal price) {
         return categoryRules.get(category).extraFee(price);
+    }
+
+    @Transactional
+    public Product adjustStock(UUID productId, int adjustment) {
+
+        if (adjustment == 0) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "Stock adjustment cannot be zero");
+        }
+
+        Product product = findProduct(productId);
+
+        long updatedStock = (long) product.getStock() + adjustment;
+
+        if (updatedStock < 0) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "Insufficient stock for product " + product.getName());
+        }
+
+        if (updatedStock > Integer.MAX_VALUE) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "Stock limit exceeded");
+        }
+
+        product.setStock((int) updatedStock);
+
+        try {
+            return productRepository.saveAndFlush(product);
+        } catch (OptimisticLockingFailureException e) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Stock changed concurrently for product " + product.getName()
+                            + ", please retry");
+        }
     }
 
     // Find product or return 404

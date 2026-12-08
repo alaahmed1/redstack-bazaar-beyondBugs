@@ -1,6 +1,6 @@
 package com.redstack.bazaar.dto;
 
-import com.redstack.bazaar.enums.OrderStatus;
+import com.redstack.bazaar.entity.OrderStatus;
 
 import java.math.BigDecimal;
 import java.time.Instant;
