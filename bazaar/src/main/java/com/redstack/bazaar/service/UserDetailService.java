@@ -11,11 +11,10 @@ import org.springframework.stereotype.Service;
 import java.util.Locale;
 
 @Service
-public class UserDetailsService implements UserDetailsService {
-
+public class UserDetailService implements UserDetailsService {
     private final AppUserRepository appUserRepository;
 
-    public UserDetailsService(AppUserRepository appUserRepository) {
+    public UserDetailService(AppUserRepository appUserRepository) {
         this.appUserRepository = appUserRepository;
     }
 

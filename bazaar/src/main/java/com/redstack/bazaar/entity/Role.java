@@ -1,4 +1,8 @@
 package com.redstack.bazaar.entity;
 
-public class Role {
+public enum Role {
+    ADMIN,
+    STAFF,
+    VENDOR,
+    CUSTOMER
 }
