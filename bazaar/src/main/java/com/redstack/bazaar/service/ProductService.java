@@ -3,8 +3,14 @@ package com.redstack.bazaar.service;
 import com.redstack.bazaar.dto.ProductRequest;
 import com.redstack.bazaar.dto.ProductResponse;
 import com.redstack.bazaar.entity.Product;
+import com.redstack.bazaar.entity.AppUser;
+import com.redstack.bazaar.entity.Role;
+import com.redstack.bazaar.entity.VendorProfile;
+import com.redstack.bazaar.entity.VendorStatus;
 import com.redstack.bazaar.enums.Category;
 import com.redstack.bazaar.repository.ProductRepository;
+import com.redstack.bazaar.repository.AppUserRepository;
+import com.redstack.bazaar.repository.VendorProfileRepository;
 import com.redstack.bazaar.service.category.*;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,6 +19,10 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.http.HttpStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.UUID;
@@ -29,6 +39,12 @@ public class ProductService {
 
     @Autowired
     private ExchangeRateClient exchangeRateClient;
+
+    @Autowired
+    private AppUserRepository appUserRepository;
+
+    @Autowired
+    private VendorProfileRepository vendorProfileRepository;
 
     // Rules for each category
     private final Map<Category, CategoryRule> categoryRules = Map.of(
@@ -93,8 +109,30 @@ public class ProductService {
     }
 
     // Add a new product
+    @Transactional
+    @PreAuthorize("hasAnyRole('ADMIN', 'VENDOR')")
     public ProductResponse addProduct(ProductRequest request) {
+
+        AppUser user = getCurrentUser();
+        VendorProfile vendor;
+
+        if (user.getRole() == Role.ADMIN) {
+
+            if (request.getVendorId() == null) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST, "Vendor ID is required");
+            }
+
+            vendor = vendorProfileRepository.findById(request.getVendorId())
+                    .orElseThrow(() -> new ResponseStatusException(
+                            HttpStatus.NOT_FOUND, "Vendor not found"));
+
+        } else {
+            vendor = getApprovedVendor(user);
+        }
+
         Product product = new Product();
+        product.setVendor(vendor);
 
         updateFields(product, request);
         validateProduct(product);
@@ -105,8 +143,13 @@ public class ProductService {
     }
 
     // Update an existing product
+    @Transactional
+    @PreAuthorize("hasAnyRole('ADMIN', 'VENDOR')")
     public ProductResponse updateProduct(UUID id, ProductRequest request) {
+
         Product product = findProduct(id);
+
+        checkOwnership(product);
 
         updateFields(product, request);
         validateProduct(product);
@@ -117,9 +160,72 @@ public class ProductService {
     }
 
     // Delete product by ID
+    @Transactional
+    @PreAuthorize("hasAnyRole('ADMIN', 'VENDOR')")
     public void deleteProduct(UUID id) {
+
         Product product = findProduct(id);
+
+        checkOwnership(product);
+
         productRepository.delete(product);
+    }
+
+    // Get the logged-in user
+    private AppUser getCurrentUser() {
+
+        Authentication authentication =
+                SecurityContextHolder.getContext().getAuthentication();
+
+        if (authentication == null || !authentication.isAuthenticated()) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED, "Login required");
+        }
+
+        return appUserRepository.findByEmail(authentication.getName())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.UNAUTHORIZED, "User not found"));
+    }
+
+    // Check vendor approval
+    private VendorProfile getApprovedVendor(AppUser user) {
+
+        if (user.getRole() != Role.VENDOR) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN, "Vendor access required");
+        }
+
+        VendorProfile vendor = vendorProfileRepository
+                .findByUser_Id(user.getId())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.FORBIDDEN, "Vendor profile not found"));
+
+        if (vendor.getStatus() != VendorStatus.APPROVED) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN, "Vendor is not approved");
+        }
+
+        return vendor;
+    }
+
+    // Check product ownership
+    private void checkOwnership(Product product) {
+
+        AppUser user = getCurrentUser();
+
+        if (user.getRole() == Role.ADMIN) {
+            return;
+        }
+
+        VendorProfile vendor = getApprovedVendor(user);
+
+        if (product.getVendor() == null ||
+                !vendor.getId().equals(product.getVendor().getId())) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "You do not own this product");
+        }
     }
 
     // Validate product category rules
@@ -165,6 +271,7 @@ public class ProductService {
 
     // Convert product to response DTO
     private ProductResponse toResponse(Product product) {
+
         ProductResponse response = new ProductResponse();
 
         response.setId(product.getId());

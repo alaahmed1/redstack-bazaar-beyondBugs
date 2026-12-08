@@ -13,6 +13,11 @@ public class Product {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
+    // Product owner
+    @ManyToOne
+    @JoinColumn(name = "vendor_id")
+    private VendorProfile vendor;
+
     private String name;
     private String description;
     private BigDecimal price;
@@ -20,8 +25,10 @@ public class Product {
 
     @Enumerated(EnumType.STRING)
     private Category category;
+
     @Column(name = "product_size")
     private String size;
+
     private Integer warrantyMonths;
     private String material;
     private Integer minAge;
@@ -38,6 +45,14 @@ public class Product {
 
     public void setId(UUID id) {
         this.id = id;
+    }
+
+    public VendorProfile getVendor() {
+        return vendor;
+    }
+
+    public void setVendor(VendorProfile vendor) {
+        this.vendor = vendor;
     }
 
     public String getName() {

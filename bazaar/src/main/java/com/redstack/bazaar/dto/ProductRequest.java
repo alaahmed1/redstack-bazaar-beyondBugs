@@ -3,6 +3,7 @@ package com.redstack.bazaar.dto;
 import com.redstack.bazaar.enums.Category;
 import jakarta.validation.constraints.*;
 import java.math.BigDecimal;
+import java.util.UUID;
 
 public class ProductRequest {
 
@@ -26,6 +27,17 @@ public class ProductRequest {
     private Integer warrantyMonths;
     private String material;
     private Integer minAge;
+
+    // Vendor selected by admin
+    private UUID vendorId;
+
+    public UUID getVendorId() {
+        return vendorId;
+    }
+
+    public void setVendorId(UUID vendorId) {
+        this.vendorId = vendorId;
+    }
 
     public String getName() {
         return name;
