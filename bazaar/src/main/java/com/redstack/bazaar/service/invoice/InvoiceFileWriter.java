@@ -5,13 +5,17 @@ import com.redstack.bazaar.entity.OrderItem;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 
@@ -19,8 +23,14 @@ import java.util.List;
  * Renders an {@link Invoice} to a human-readable {@code .txt} file under a
  * configurable directory (default {@code invoices/}) and returns its path.
  *
- * <p>If writing fails midway, any partially written file is removed so no
- * orphan is left behind.</p>
+ * <p>Safety:</p>
+ * <ul>
+ *   <li>Files are created with {@code CREATE_NEW}, so an existing invoice file
+ *       is never silently overwritten.</li>
+ *   <li>If writing fails midway, the partial file we created is removed.</li>
+ *   <li>If the surrounding checkout transaction later rolls back, the file is
+ *       deleted via a transaction synchronization, leaving no orphan.</li>
+ * </ul>
  */
 @Component
 public class InvoiceFileWriter {
@@ -40,16 +50,20 @@ public class InvoiceFileWriter {
     /**
      * Write the invoice file and return its absolute path as a string.
      *
-     * @throws UncheckedIOException if the file cannot be written
+     * @throws UncheckedIOException if the file already exists or cannot be written
      */
     public String write(Invoice invoice, List<OrderItem> lines) {
         Path target = baseDir.resolve(invoice.getInvoiceNumber() + ".txt");
         try {
             Files.createDirectories(baseDir);
-            Files.writeString(target, render(invoice, lines), StandardCharsets.UTF_8);
-            return target.toAbsolutePath().toString();
+            Files.write(target, render(invoice, lines).getBytes(StandardCharsets.UTF_8),
+                    StandardOpenOption.CREATE_NEW);
+        } catch (FileAlreadyExistsException e) {
+            // Never overwrite an existing invoice file (and never delete it).
+            throw new UncheckedIOException(
+                    "Invoice file already exists: " + target, e);
         } catch (IOException e) {
-            // Don't leave a half-written invoice file behind.
+            // We created it (CREATE_NEW) but failed to finish — remove the partial file.
             try {
                 Files.deleteIfExists(target);
             } catch (IOException ignored) {
@@ -58,6 +72,28 @@ public class InvoiceFileWriter {
             throw new UncheckedIOException(
                     "Failed to write invoice " + invoice.getInvoiceNumber(), e);
         }
+
+        registerRollbackCleanup(target);
+        return target.toAbsolutePath().toString();
+    }
+
+    /** Delete the written file if the active transaction rolls back. */
+    private void registerRollbackCleanup(Path target) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCompletion(int status) {
+                if (status == STATUS_ROLLED_BACK) {
+                    try {
+                        Files.deleteIfExists(target);
+                    } catch (IOException ignored) {
+                        // best effort cleanup
+                    }
+                }
+            }
+        });
     }
 
     private String render(Invoice invoice, List<OrderItem> lines) {

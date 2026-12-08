@@ -29,6 +29,10 @@ public class OrderItem {
     @Column(name = "product_id", nullable = false)
     private UUID productId;
 
+    /** Owning vendor at purchase time (nullable); used for the vendor-scoped view. */
+    @Column(name = "vendor_id")
+    private UUID vendorId;
+
     @Column(name = "product_name", nullable = false)
     private String productName;
 
@@ -49,9 +53,10 @@ public class OrderItem {
         // Required by JPA.
     }
 
-    public OrderItem(UUID productId, String productName, Category category,
+    public OrderItem(UUID productId, UUID vendorId, String productName, Category category,
                      int quantity, BigDecimal unitPrice, BigDecimal lineFee) {
         this.productId = productId;
+        this.vendorId = vendorId;
         this.productName = productName;
         this.category = category;
         this.quantity = quantity;
@@ -78,6 +83,10 @@ public class OrderItem {
 
     public UUID getProductId() {
         return productId;
+    }
+
+    public UUID getVendorId() {
+        return vendorId;
     }
 
     public String getProductName() {

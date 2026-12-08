@@ -10,6 +10,7 @@ import com.redstack.bazaar.service.OrderService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.TestPropertySource;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -32,6 +33,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * <p>Requires the Oracle dev database to be running (same as the application).</p>
  */
 @SpringBootTest
+@TestPropertySource(properties = "bazaar.invoices.dir=target/test-invoices")
 class CheckoutConcurrencyTest {
 
     @Autowired

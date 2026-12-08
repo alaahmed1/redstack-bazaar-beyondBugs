@@ -3,6 +3,7 @@ package com.redstack.bazaar.controller;
 import com.redstack.bazaar.dto.InvoiceResponse;
 import com.redstack.bazaar.dto.OrderRequest;
 import com.redstack.bazaar.dto.OrderResponse;
+import com.redstack.bazaar.dto.VendorOrderLineResponse;
 import com.redstack.bazaar.service.InvoiceService;
 import com.redstack.bazaar.service.OrderService;
 import jakarta.validation.Valid;
@@ -42,6 +43,13 @@ public class OrderController {
     @PreAuthorize("hasRole('CUSTOMER')")
     public List<OrderResponse> myOrders(Authentication authentication) {
         return orderService.getMyOrders(authentication.getName());
+    }
+
+    /** The authenticated vendor's own sold lines (no buyer details or invoices). */
+    @GetMapping("/vendor")
+    @PreAuthorize("hasRole('VENDOR')")
+    public List<VendorOrderLineResponse> vendorLines(Authentication authentication) {
+        return orderService.getVendorLines(authentication.getName());
     }
 
     /** Fetch a single order (owner or admin). */

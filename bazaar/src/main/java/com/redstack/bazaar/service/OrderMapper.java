@@ -3,6 +3,7 @@ package com.redstack.bazaar.service;
 import com.redstack.bazaar.dto.InvoiceResponse;
 import com.redstack.bazaar.dto.OrderLineResponse;
 import com.redstack.bazaar.dto.OrderResponse;
+import com.redstack.bazaar.dto.VendorOrderLineResponse;
 import com.redstack.bazaar.entity.CustomerOrder;
 import com.redstack.bazaar.entity.Invoice;
 import com.redstack.bazaar.entity.OrderItem;
@@ -29,6 +30,20 @@ final class OrderMapper {
 
     static List<OrderLineResponse> toLines(CustomerOrder order) {
         return order.getItems().stream().map(OrderMapper::toLine).toList();
+    }
+
+    static VendorOrderLineResponse toVendorLine(OrderItem item) {
+        return new VendorOrderLineResponse(
+                item.getOrder().getId(),
+                item.getOrder().getCreatedAt(),
+                item.getProductId(),
+                item.getProductName(),
+                item.getCategory(),
+                item.getQuantity(),
+                item.getUnitPrice(),
+                item.getLineSubtotal(),
+                item.getLineFee()
+        );
     }
 
     static OrderResponse toOrderResponse(CustomerOrder order, Invoice invoice) {

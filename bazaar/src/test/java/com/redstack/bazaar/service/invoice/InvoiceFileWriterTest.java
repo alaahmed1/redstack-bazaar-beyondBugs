@@ -20,7 +20,7 @@ class InvoiceFileWriterTest {
 
     private Invoice sampleInvoice(CustomerOrder order) {
         order.addItem(new OrderItem(
-                java.util.UUID.randomUUID(), "Laptop", Category.ELECTRONICS,
+                java.util.UUID.randomUUID(), java.util.UUID.randomUUID(), "Laptop", Category.ELECTRONICS,
                 2, new BigDecimal("300.000"), new BigDecimal("12.000")));
         return new Invoice(order, "INV-2026-000001", "buyer@example.com",
                 new BigDecimal("600.000"), new BigDecimal("12.000"),
@@ -43,6 +43,21 @@ class InvoiceFileWriterTest {
                 .contains("Laptop")
                 .contains("GRAND TOTAL")
                 .contains("642.600");
+    }
+
+    @Test
+    void doesNotOverwriteAnExistingInvoiceFile(@TempDir Path dir) throws Exception {
+        CustomerOrder order = new CustomerOrder("buyer@example.com");
+        Invoice invoice = sampleInvoice(order);
+        InvoiceFileWriter writer = new InvoiceFileWriter(dir);
+
+        String path = writer.write(invoice, order.getItems());
+        long sizeAfterFirst = Files.size(Path.of(path));
+
+        // A second write for the same invoice number must fail, not overwrite.
+        assertThatThrownBy(() -> writer.write(invoice, order.getItems()))
+                .isInstanceOf(UncheckedIOException.class);
+        assertThat(Files.size(Path.of(path))).isEqualTo(sizeAfterFirst);
     }
 
     @Test
