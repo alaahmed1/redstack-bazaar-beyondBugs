@@ -131,6 +131,7 @@ class OrderStatusServiceTest {
 
         order.addItem(new OrderItem(
                 firstProductId,
+                null,
                 "Shirt",
                 Category.CLOTHES,
                 2,
@@ -140,6 +141,7 @@ class OrderStatusServiceTest {
 
         order.addItem(new OrderItem(
                 secondProductId,
+                null,
                 "Laptop",
                 Category.ELECTRONICS,
                 1,
@@ -171,6 +173,7 @@ class OrderStatusServiceTest {
 
         order.addItem(new OrderItem(
                 productId,
+                null,
                 "Shoes",
                 Category.CLOTHES,
                 3,

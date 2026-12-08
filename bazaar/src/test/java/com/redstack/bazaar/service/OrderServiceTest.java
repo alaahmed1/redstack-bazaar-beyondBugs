@@ -3,12 +3,20 @@ package com.redstack.bazaar.service;
 import com.redstack.bazaar.dto.OrderItemRequest;
 import com.redstack.bazaar.dto.OrderRequest;
 import com.redstack.bazaar.dto.OrderResponse;
+import com.redstack.bazaar.dto.VendorOrderLineResponse;
+import com.redstack.bazaar.entity.AppUser;
 import com.redstack.bazaar.entity.CustomerOrder;
 import com.redstack.bazaar.entity.Invoice;
+import com.redstack.bazaar.entity.OrderItem;
 import com.redstack.bazaar.entity.Product;
+import com.redstack.bazaar.entity.Role;
+import com.redstack.bazaar.entity.VendorProfile;
 import com.redstack.bazaar.enums.Category;
+import com.redstack.bazaar.repository.AppUserRepository;
 import com.redstack.bazaar.repository.CustomerOrderRepository;
 import com.redstack.bazaar.repository.InvoiceRepository;
+import com.redstack.bazaar.repository.OrderItemRepository;
+import com.redstack.bazaar.repository.VendorProfileRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -19,6 +27,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -39,6 +48,12 @@ class OrderServiceTest {
     private CustomerOrderRepository orderRepository;
     @Mock
     private InvoiceRepository invoiceRepository;
+    @Mock
+    private OrderItemRepository orderItemRepository;
+    @Mock
+    private AppUserRepository appUserRepository;
+    @Mock
+    private VendorProfileRepository vendorProfileRepository;
     @Mock
     private ProductService productService;
     @Mock
@@ -212,5 +227,33 @@ class OrderServiceTest {
         verify(productService, never()).adjustStock(any(UUID.class), anyInt());
         verify(orderRepository, never()).save(any());
         verify(invoiceService, never()).generateFor(any());
+    }
+
+    @Test
+    void vendorSeesOnlyTheirOwnLines() {
+        AppUser vendorUser = new AppUser("shop@example.com", "hash", Role.VENDOR);
+        VendorProfile vendorProfile = new VendorProfile("Demo Shop", vendorUser);
+
+        CustomerOrder order = new CustomerOrder("buyer@example.com");
+        OrderItem line = new OrderItem(
+                UUID.randomUUID(), UUID.randomUUID(), "Widget", Category.TOYS,
+                3, new BigDecimal("2.000"), BigDecimal.ZERO);
+        order.addItem(line); // wires item.getOrder() back-reference
+
+        when(appUserRepository.findByEmail("shop@example.com"))
+                .thenReturn(Optional.of(vendorUser));
+        when(vendorProfileRepository.findByUser_Id(any()))
+                .thenReturn(Optional.of(vendorProfile));
+        when(orderItemRepository.findByVendorIdOrderByOrder_CreatedAtDesc(any()))
+                .thenReturn(List.of(line));
+
+        List<VendorOrderLineResponse> lines = orderService.getVendorLines("shop@example.com");
+
+        assertThat(lines).hasSize(1);
+        VendorOrderLineResponse dto = lines.get(0);
+        assertThat(dto.productName()).isEqualTo("Widget");
+        assertThat(dto.quantity()).isEqualTo(3);
+        assertThat(dto.lineSubtotal()).isEqualByComparingTo("6.000");
+        // The vendor DTO structurally carries no customer e-mail or invoice.
     }
 }
