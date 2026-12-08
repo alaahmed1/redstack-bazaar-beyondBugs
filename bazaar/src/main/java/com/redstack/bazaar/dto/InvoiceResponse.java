@@ -1,5 +1,7 @@
 package com.redstack.bazaar.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
@@ -16,6 +18,8 @@ public record InvoiceResponse(
         BigDecimal feesTotal,
         BigDecimal vatTotal,
         BigDecimal grandTotal,
+        // Server-side only: used for the download, never sent to clients.
+        @JsonIgnore
         String filePath
 ) {
 }

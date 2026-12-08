@@ -22,7 +22,7 @@ public class OrderStatusController {
     }
 
     @PatchMapping("/{id}/status")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('STAFF', 'ADMIN')")
     public OrderResponse updateOrderStatus(
             @PathVariable UUID id,
             @Valid @RequestBody OrderStatusRequest request) {

@@ -8,6 +8,7 @@ import com.redstack.bazaar.entity.AppUser;
 import com.redstack.bazaar.entity.CustomerOrder;
 import com.redstack.bazaar.entity.Invoice;
 import com.redstack.bazaar.entity.OrderItem;
+import com.redstack.bazaar.entity.OrderStatus;
 import com.redstack.bazaar.entity.Product;
 import com.redstack.bazaar.entity.Role;
 import com.redstack.bazaar.entity.VendorProfile;
@@ -230,6 +231,24 @@ class OrderServiceTest {
     }
 
     @Test
+    void lineFeeIsRoundedToOmrScaleSoInvoiceMatchesItsLines() {
+        UUID id = UUID.randomUUID();
+        Product p = product(id, "Cable", "0.025", 10, Category.ELECTRONICS);
+
+        when(productService.adjustStock(id, -1)).thenReturn(p);
+        when(productService.calculateExtraFee(eq(Category.ELECTRONICS), any()))
+                .thenReturn(new BigDecimal("0.00050"));
+        when(orderRepository.save(any(CustomerOrder.class))).thenAnswer(i -> i.getArgument(0));
+        when(invoiceService.generateFor(any(CustomerOrder.class)))
+                .thenAnswer(i -> stubInvoiceFor(i.getArgument(0)));
+
+        OrderResponse response = orderService.checkout(
+                "buyer@example.com", new OrderRequest(List.of(new OrderItemRequest(id, 1))));
+
+        assertThat(response.items().get(0).lineFee()).isEqualTo(new BigDecimal("0.001"));
+    }
+
+    @Test
     void vendorSeesOnlyTheirOwnLines() {
         AppUser vendorUser = new AppUser("shop@example.com", "hash", Role.VENDOR);
         VendorProfile vendorProfile = new VendorProfile("Demo Shop", vendorUser);
@@ -244,7 +263,9 @@ class OrderServiceTest {
                 .thenReturn(Optional.of(vendorUser));
         when(vendorProfileRepository.findByUser_Id(any()))
                 .thenReturn(Optional.of(vendorProfile));
-        when(orderItemRepository.findByVendorIdOrderByOrder_CreatedAtDesc(any()))
+        // The vendor id comes from the signed-in user's profile; cancelled orders are excluded.
+        when(orderItemRepository.findByVendorIdAndOrder_StatusNotOrderByOrder_CreatedAtDesc(
+                vendorProfile.getId(), OrderStatus.CANCELLED))
                 .thenReturn(List.of(line));
 
         List<VendorOrderLineResponse> lines = orderService.getVendorLines("shop@example.com");
@@ -254,6 +275,7 @@ class OrderServiceTest {
         assertThat(dto.productName()).isEqualTo("Widget");
         assertThat(dto.quantity()).isEqualTo(3);
         assertThat(dto.lineSubtotal()).isEqualByComparingTo("6.000");
+        assertThat(dto.orderStatus()).isEqualTo(OrderStatus.PLACED);
         // The vendor DTO structurally carries no customer e-mail or invoice.
     }
 }

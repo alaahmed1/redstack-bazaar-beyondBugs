@@ -7,6 +7,7 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
+import java.sql.SQLException;
 import java.time.Year;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -48,36 +49,47 @@ public class InvoiceNumberGenerator {
     }
 
     /**
-     * (Re)create the sequence at startup, seeded just above the highest invoice
-     * number already stored. Runs after the schema is ready (ApplicationReadyEvent).
-     * This keeps numbering durable and monotonic, and guarantees new numbers never
-     * collide with invoices persisted by earlier runs.
+     * Create the sequence only if it does not exist yet, seeded just above the
+     * highest invoice number already stored. An existing sequence is never
+     * dropped or reset, so restarts and extra instances keep numbers unique.
+     * Database errors are not swallowed: startup fails instead of restarting
+     * the numbering at 1. Runs after the schema is ready.
      */
     @EventListener(ApplicationReadyEvent.class)
     void initSequence() {
-        if (jdbcTemplate == null) {
+        if (jdbcTemplate == null || sequenceExists()) {
             return;
         }
         long startFrom = highestStoredInvoiceNumber() + 1;
         try {
-            jdbcTemplate.execute("DROP SEQUENCE " + SEQUENCE_NAME);
-        } catch (DataAccessException notThereYet) {
-            // First run: the sequence does not exist yet — fine.
+            jdbcTemplate.execute("CREATE SEQUENCE " + SEQUENCE_NAME
+                    + " START WITH " + startFrom + " INCREMENT BY 1 NOCACHE");
+        } catch (DataAccessException e) {
+            // Another instance may have created it between the check and here.
+            if (!isNameAlreadyUsed(e)) {
+                throw e;
+            }
         }
-        jdbcTemplate.execute("CREATE SEQUENCE " + SEQUENCE_NAME
-                + " START WITH " + startFrom + " INCREMENT BY 1 NOCACHE");
+    }
+
+    private boolean sequenceExists() {
+        Integer count = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM user_sequences WHERE sequence_name = ?",
+                Integer.class, SEQUENCE_NAME);
+        return count != null && count > 0;
+    }
+
+    /** Oracle ORA-00955: name is already used by an existing object. */
+    private static boolean isNameAlreadyUsed(DataAccessException e) {
+        return e.getMostSpecificCause() instanceof SQLException sql && sql.getErrorCode() == 955;
     }
 
     /** Highest numeric suffix among stored invoice numbers, or 0 if none. */
     private long highestStoredInvoiceNumber() {
-        try {
-            Long max = jdbcTemplate.queryForObject(
-                    "SELECT NVL(MAX(TO_NUMBER(SUBSTR(invoice_number, -6))), 0) FROM invoice",
-                    Long.class);
-            return max != null ? max : 0L;
-        } catch (DataAccessException noTableOrData) {
-            return 0L;
-        }
+        Long max = jdbcTemplate.queryForObject(
+                "SELECT NVL(MAX(TO_NUMBER(REGEXP_SUBSTR(invoice_number, '[0-9]+$'))), 0) FROM invoice",
+                Long.class);
+        return max != null ? max : 0L;
     }
 
     /** Produce the next unique invoice number. */

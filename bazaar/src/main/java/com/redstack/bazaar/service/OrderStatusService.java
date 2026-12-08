@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.Comparator;
 import java.util.UUID;
 
 @Service
@@ -68,13 +69,14 @@ public class OrderStatusService {
                             + currentStatus + " -> " + targetStatus);
         }
 
-        // Restore stock when cancelling.
+        // Restore stock when cancelling, in the same product-id order checkout
+        // uses, so concurrent transactions cannot deadlock on product rows.
         if (targetStatus == OrderStatus.CANCELLED) {
-            for (OrderItem item : order.getItems()) {
-                productService.adjustStock(
-                        item.getProductId(),
-                        item.getQuantity());
-            }
+            order.getItems().stream()
+                    .sorted(Comparator.comparing(OrderItem::getProductId))
+                    .forEach(item -> productService.adjustStock(
+                            item.getProductId(),
+                            item.getQuantity()));
         }
 
         order.setStatus(targetStatus);

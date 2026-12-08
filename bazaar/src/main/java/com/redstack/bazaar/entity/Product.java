@@ -20,6 +20,8 @@ public class Product {
 
     private String name;
     private String description;
+    // OMR has 3 decimal places; the JPA default of 2 would round baisa away.
+    @Column(precision = 19, scale = 3)
     private BigDecimal price;
     private int stock;
 

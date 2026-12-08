@@ -25,7 +25,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.Map;
 import java.math.BigDecimal;
@@ -55,13 +55,10 @@ public class ProductService {
             Category.TOYS, new ToysRule()
     );
 
-    // Get all products
-    public List<ProductResponse> getAllProducts() {
-        return productRepository.findAll()
-                .stream()
-                .map(this::toResponse)
-                .toList();
-    }
+    // Fields a client may sort the product list by
+    private static final Set<String> SORTABLE_FIELDS = Set.of(
+            "id", "name", "description", "price", "stock", "category",
+            "size", "warrantyMonths", "material", "minAge");
 
     // Search and filter products
     public Page<ProductResponse> searchProducts(
@@ -78,6 +75,13 @@ public class ProductService {
                     HttpStatus.BAD_REQUEST,
                     "Minimum price cannot exceed maximum price");
         }
+
+        pageable.getSort().forEach(order -> {
+            if (!SORTABLE_FIELDS.contains(order.getProperty())) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST, "Unknown sort field");
+            }
+        });
 
         return productRepository.searchProducts(
                 category, q, minPrice, maxPrice, pageable

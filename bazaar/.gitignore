@@ -32,3 +32,6 @@ build/
 ### VS Code ###
 .vscode/
 /.env
+
+### Generated invoice files (contain customer e-mails) ###
+/invoices/

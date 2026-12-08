@@ -8,6 +8,7 @@ import com.redstack.bazaar.entity.AppUser;
 import com.redstack.bazaar.entity.CustomerOrder;
 import com.redstack.bazaar.entity.Invoice;
 import com.redstack.bazaar.entity.OrderItem;
+import com.redstack.bazaar.entity.OrderStatus;
 import com.redstack.bazaar.entity.Product;
 import com.redstack.bazaar.entity.VendorProfile;
 import com.redstack.bazaar.repository.AppUserRepository;
@@ -15,12 +16,14 @@ import com.redstack.bazaar.repository.CustomerOrderRepository;
 import com.redstack.bazaar.repository.InvoiceRepository;
 import com.redstack.bazaar.repository.OrderItemRepository;
 import com.redstack.bazaar.repository.VendorProfileRepository;
+import com.redstack.bazaar.service.invoice.InvoiceBuilder;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -77,15 +80,22 @@ public class OrderService {
 
         CustomerOrder order = new CustomerOrder(customerEmail);
 
-        for (Map.Entry<UUID, Integer> entry : quantities.entrySet()) {
-            UUID productId = entry.getKey();
-            int quantity = entry.getValue();
+        // Update stock rows in product-id order so that concurrent checkouts and
+        // cancellations cannot deadlock. Order lines keep the request order.
+        Map<UUID, Product> products = new HashMap<>();
+        quantities.keySet().stream()
+                .sorted()
+                .forEach(id -> products.put(id, productService.adjustStock(id, -quantities.get(id))));
 
-            Product product = productService.adjustStock(productId, -quantity);
+        for (Map.Entry<UUID, Integer> entry : quantities.entrySet()) {
+            int quantity = entry.getValue();
+            Product product = products.get(entry.getKey());
 
             BigDecimal unitPrice = product.getPrice();
             BigDecimal lineSubtotal = unitPrice.multiply(BigDecimal.valueOf(quantity));
-            BigDecimal lineFee = productService.calculateExtraFee(product.getCategory(), lineSubtotal);
+            // Round per line so the invoice totals equal the sum of the stored lines.
+            BigDecimal lineFee = productService.calculateExtraFee(product.getCategory(), lineSubtotal)
+                    .setScale(InvoiceBuilder.MONEY_SCALE, InvoiceBuilder.ROUNDING);
             UUID vendorId = (product.getVendor() != null) ? product.getVendor().getId() : null;
 
             order.addItem(new OrderItem(
@@ -139,7 +149,8 @@ public class OrderService {
                         HttpStatus.FORBIDDEN, "Vendor profile not found"));
 
         return orderItemRepository
-                .findByVendorIdOrderByOrder_CreatedAtDesc(vendor.getId())
+                .findByVendorIdAndOrder_StatusNotOrderByOrder_CreatedAtDesc(
+                        vendor.getId(), OrderStatus.CANCELLED)
                 .stream()
                 .map(OrderMapper::toVendorLine)
                 .toList();
