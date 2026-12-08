@@ -134,6 +134,14 @@ public class ProductService {
         Product product = new Product();
         product.setVendor(vendor);
 
+        // Set initial stock only when creating a product
+        if (request.getStock() == null || request.getStock() < 0) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "Valid stock is required");
+        }
+
+        product.setStock(request.getStock());
+
         updateFields(product, request);
         validateProduct(product);
 
@@ -256,12 +264,11 @@ public class ProductService {
                         HttpStatus.NOT_FOUND, "Product not found"));
     }
 
-    // Copy request data to product
+    // Update listing details without changing stock
     private void updateFields(Product product, ProductRequest request) {
         product.setName(request.getName());
         product.setDescription(request.getDescription());
         product.setPrice(request.getPrice());
-        product.setStock(request.getStock());
         product.setCategory(request.getCategory());
         product.setSize(request.getSize());
         product.setWarrantyMonths(request.getWarrantyMonths());
