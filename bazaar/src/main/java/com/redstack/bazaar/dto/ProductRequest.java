@@ -1,0 +1,101 @@
+package com.redstack.bazaar.dto;
+
+import com.redstack.bazaar.enums.Category;
+import jakarta.validation.constraints.*;
+import java.math.BigDecimal;
+
+public class ProductRequest {
+
+    @NotBlank
+    private String name;
+
+    private String description;
+
+    @NotNull
+    @Positive
+    private BigDecimal price;
+
+    @NotNull
+    @PositiveOrZero
+    private Integer stock;
+
+    @NotNull
+    private Category category;
+
+    private String size;
+    private Integer warrantyMonths;
+    private String material;
+    private Integer minAge;
+
+    public String getName() {
+        return name;
+    }
+
+    public void setName(String name) {
+        this.name = name;
+    }
+
+    public String getDescription() {
+        return description;
+    }
+
+    public void setDescription(String description) {
+        this.description = description;
+    }
+
+    public BigDecimal getPrice() {
+        return price;
+    }
+
+    public void setPrice(BigDecimal price) {
+        this.price = price;
+    }
+
+    public Integer getStock() {
+        return stock;
+    }
+
+    public void setStock(Integer stock) {
+        this.stock = stock;
+    }
+
+    public Category getCategory() {
+        return category;
+    }
+
+    public void setCategory(Category category) {
+        this.category = category;
+    }
+
+    public String getSize() {
+        return size;
+    }
+
+    public void setSize(String size) {
+        this.size = size;
+    }
+
+    public Integer getWarrantyMonths() {
+        return warrantyMonths;
+    }
+
+    public void setWarrantyMonths(Integer warrantyMonths) {
+        this.warrantyMonths = warrantyMonths;
+    }
+
+    public String getMaterial() {
+        return material;
+    }
+
+    public void setMaterial(String material) {
+        this.material = material;
+    }
+
+    public Integer getMinAge() {
+        return minAge;
+    }
+
+    public void setMinAge(Integer minAge) {
+        this.minAge = minAge;
+    }
+}
