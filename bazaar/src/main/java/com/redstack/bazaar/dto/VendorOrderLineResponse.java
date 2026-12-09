@@ -1,5 +1,6 @@
 package com.redstack.bazaar.dto;
 
+import com.redstack.bazaar.entity.OrderStatus;
 import com.redstack.bazaar.enums.Category;
 
 import java.math.BigDecimal;
@@ -21,6 +22,7 @@ public record VendorOrderLineResponse(
         int quantity,
         BigDecimal unitPrice,
         BigDecimal lineSubtotal,
-        BigDecimal lineFee
+        BigDecimal lineFee,
+        OrderStatus orderStatus
 ) {
 }

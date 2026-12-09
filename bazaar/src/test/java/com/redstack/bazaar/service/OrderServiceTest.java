@@ -8,6 +8,7 @@ import com.redstack.bazaar.entity.AppUser;
 import com.redstack.bazaar.entity.CustomerOrder;
 import com.redstack.bazaar.entity.Invoice;
 import com.redstack.bazaar.entity.OrderItem;
+import com.redstack.bazaar.entity.OrderStatus;
 import com.redstack.bazaar.entity.Product;
 import com.redstack.bazaar.entity.Role;
 import com.redstack.bazaar.entity.VendorProfile;
@@ -16,14 +17,12 @@ import com.redstack.bazaar.repository.AppUserRepository;
 import com.redstack.bazaar.repository.CustomerOrderRepository;
 import com.redstack.bazaar.repository.InvoiceRepository;
 import com.redstack.bazaar.repository.OrderItemRepository;
-import com.redstack.bazaar.repository.ProductRepository;
 import com.redstack.bazaar.repository.VendorProfileRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -36,18 +35,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.InstanceOfAssertFactories.throwable;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /** Unit tests for transactional checkout (F8), rollback guards (F9) and the race path (F10). */
 @ExtendWith(MockitoExtension.class)
 class OrderServiceTest {
 
-    @Mock
-    private ProductRepository productRepository;
     @Mock
     private CustomerOrderRepository orderRepository;
     @Mock
@@ -87,10 +84,9 @@ class OrderServiceTest {
         UUID id = UUID.randomUUID();
         Product p = product(id, "Laptop", "2.000", 10, Category.ELECTRONICS);
 
-        when(productRepository.findById(id)).thenReturn(Optional.of(p));
+        when(productService.adjustStock(id, -2)).thenReturn(p);
         when(productService.calculateExtraFee(eq(Category.ELECTRONICS), any()))
                 .thenReturn(new BigDecimal("0.080"));
-        when(productRepository.saveAndFlush(any(Product.class))).thenAnswer(i -> i.getArgument(0));
         when(orderRepository.save(any(CustomerOrder.class))).thenAnswer(i -> i.getArgument(0));
         when(invoiceService.generateFor(any(CustomerOrder.class)))
                 .thenAnswer(i -> stubInvoiceFor(i.getArgument(0)));
@@ -98,7 +94,6 @@ class OrderServiceTest {
         OrderRequest request = new OrderRequest(List.of(new OrderItemRequest(id, 2)));
         OrderResponse response = orderService.checkout("buyer@example.com", request);
 
-        assertThat(p.getStock()).isEqualTo(8);
         assertThat(response.items()).hasSize(1);
         assertThat(response.items().get(0).quantity()).isEqualTo(2);
         assertThat(response.items().get(0).unitPrice()).isEqualByComparingTo("2.000");
@@ -107,26 +102,26 @@ class OrderServiceTest {
         assertThat(response.invoiceNumber()).isEqualTo("INV-2026-000001");
         assertThat(response.grandTotal()).isEqualByComparingTo("4.284");
 
-        verify(productRepository).saveAndFlush(p);
+        verify(productService).adjustStock(id, -2);
         verify(orderRepository).save(any(CustomerOrder.class));
     }
 
     @Test
     void checkoutWithInsufficientStockFailsAndTouchesNothing() {
         UUID id = UUID.randomUUID();
-        Product p = product(id, "Chair", "5.000", 1, Category.FURNITURE);
-        when(productRepository.findById(id)).thenReturn(Optional.of(p));
 
-        OrderRequest request = new OrderRequest(List.of(new OrderItemRequest(id, 5)));
+        when(productService.adjustStock(eq(id), eq(-5)))
+                .thenThrow(new ResponseStatusException(
+                        HttpStatus.CONFLICT, "Insufficient stock"));
+
+        OrderRequest request = new OrderRequest(
+                List.of(new OrderItemRequest(id, 5)));
 
         assertThatThrownBy(() -> orderService.checkout("buyer@example.com", request))
                 .asInstanceOf(throwable(ResponseStatusException.class))
                 .extracting(ResponseStatusException::getStatusCode)
                 .isEqualTo(HttpStatus.CONFLICT);
 
-        // F9: stock untouched, nothing persisted.
-        assertThat(p.getStock()).isEqualTo(1);
-        verify(productRepository, never()).saveAndFlush(any());
         verify(orderRepository, never()).save(any());
         verify(invoiceService, never()).generateFor(any());
     }
@@ -134,9 +129,13 @@ class OrderServiceTest {
     @Test
     void checkoutWithUnknownProductReturns404() {
         UUID id = UUID.randomUUID();
-        when(productRepository.findById(id)).thenReturn(Optional.empty());
 
-        OrderRequest request = new OrderRequest(List.of(new OrderItemRequest(id, 1)));
+        when(productService.adjustStock(id, -1))
+                .thenThrow(new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Product not found"));
+
+        OrderRequest request = new OrderRequest(
+                List.of(new OrderItemRequest(id, 1)));
 
         assertThatThrownBy(() -> orderService.checkout("buyer@example.com", request))
                 .asInstanceOf(throwable(ResponseStatusException.class))
@@ -144,18 +143,19 @@ class OrderServiceTest {
                 .isEqualTo(HttpStatus.NOT_FOUND);
 
         verify(orderRepository, never()).save(any());
+        verify(invoiceService, never()).generateFor(any());
     }
 
     @Test
     void lostOptimisticLockRaceIsReportedAsConflict() {
         UUID id = UUID.randomUUID();
-        Product p = product(id, "Last unit", "9.000", 1, Category.TOYS);
 
-        when(productRepository.findById(id)).thenReturn(Optional.of(p));
-        when(productRepository.saveAndFlush(any(Product.class)))
-                .thenThrow(new OptimisticLockingFailureException("version conflict"));
+        when(productService.adjustStock(id, -1))
+                .thenThrow(new ResponseStatusException(
+                        HttpStatus.CONFLICT, "Stock changed concurrently"));
 
-        OrderRequest request = new OrderRequest(List.of(new OrderItemRequest(id, 1)));
+        OrderRequest request = new OrderRequest(
+                List.of(new OrderItemRequest(id, 1)));
 
         assertThatThrownBy(() -> orderService.checkout("buyer@example.com", request))
                 .asInstanceOf(throwable(ResponseStatusException.class))
@@ -172,11 +172,11 @@ class OrderServiceTest {
         UUID id = UUID.randomUUID();
         Product p = product(id, "Shirt", "3.000", 10, Category.CLOTHES);
 
-        when(productRepository.findById(id)).thenReturn(Optional.of(p));
+        when(productService.adjustStock(id, -2)).thenReturn(p);
         when(productService.calculateExtraFee(eq(Category.CLOTHES), any()))
                 .thenReturn(BigDecimal.ZERO);
-        when(productRepository.saveAndFlush(any(Product.class))).thenAnswer(i -> i.getArgument(0));
-        when(orderRepository.save(any(CustomerOrder.class))).thenAnswer(i -> i.getArgument(0));
+        when(orderRepository.save(any(CustomerOrder.class)))
+                .thenAnswer(i -> i.getArgument(0));
         when(invoiceService.generateFor(any(CustomerOrder.class)))
                 .thenAnswer(i -> stubInvoiceFor(i.getArgument(0)));
 
@@ -188,28 +188,64 @@ class OrderServiceTest {
 
         assertThat(response.items()).hasSize(1);
         assertThat(response.items().get(0).quantity()).isEqualTo(2);
-        assertThat(p.getStock()).isEqualTo(8);
+
+        verify(productService).adjustStock(id, -2);
     }
 
     @Test
-    void combinedQuantityOverflowIsRejectedBeforeTouchingStock() {
+    void rejectsCombinedQuantityAboveLimit() {
         UUID id = UUID.randomUUID();
-        // Two lines of the same product at Integer.MAX_VALUE each would overflow
-        // an int sum to a negative number and bypass the stock check. The
-        // long-based, range-checked consolidation rejects it up front.
+
         OrderRequest request = new OrderRequest(List.of(
-                new OrderItemRequest(id, Integer.MAX_VALUE),
-                new OrderItemRequest(id, Integer.MAX_VALUE)));
+                new OrderItemRequest(id, 10000),
+                new OrderItemRequest(id, 1)
+        ));
 
         assertThatThrownBy(() -> orderService.checkout("buyer@example.com", request))
                 .asInstanceOf(throwable(ResponseStatusException.class))
                 .extracting(ResponseStatusException::getStatusCode)
                 .isEqualTo(HttpStatus.BAD_REQUEST);
 
-        // Rejected before any product lookup or save.
-        verifyNoInteractions(productRepository);
+        verify(productService, never()).adjustStock(any(UUID.class), anyInt());
         verify(orderRepository, never()).save(any());
         verify(invoiceService, never()).generateFor(any());
+    }
+
+    @Test
+    void rejectsLargeDuplicateQuantitiesWithoutAdjustingStock() {
+        UUID id = UUID.randomUUID();
+
+        OrderRequest request = new OrderRequest(List.of(
+                new OrderItemRequest(id, Integer.MAX_VALUE),
+                new OrderItemRequest(id, Integer.MAX_VALUE)
+        ));
+
+        assertThatThrownBy(() -> orderService.checkout("buyer@example.com", request))
+                .asInstanceOf(throwable(ResponseStatusException.class))
+                .extracting(ResponseStatusException::getStatusCode)
+                .isEqualTo(HttpStatus.BAD_REQUEST);
+
+        verify(productService, never()).adjustStock(any(UUID.class), anyInt());
+        verify(orderRepository, never()).save(any());
+        verify(invoiceService, never()).generateFor(any());
+    }
+
+    @Test
+    void lineFeeIsRoundedToOmrScaleSoInvoiceMatchesItsLines() {
+        UUID id = UUID.randomUUID();
+        Product p = product(id, "Cable", "0.025", 10, Category.ELECTRONICS);
+
+        when(productService.adjustStock(id, -1)).thenReturn(p);
+        when(productService.calculateExtraFee(eq(Category.ELECTRONICS), any()))
+                .thenReturn(new BigDecimal("0.00050"));
+        when(orderRepository.save(any(CustomerOrder.class))).thenAnswer(i -> i.getArgument(0));
+        when(invoiceService.generateFor(any(CustomerOrder.class)))
+                .thenAnswer(i -> stubInvoiceFor(i.getArgument(0)));
+
+        OrderResponse response = orderService.checkout(
+                "buyer@example.com", new OrderRequest(List.of(new OrderItemRequest(id, 1))));
+
+        assertThat(response.items().get(0).lineFee()).isEqualTo(new BigDecimal("0.001"));
     }
 
     @Test
@@ -227,7 +263,9 @@ class OrderServiceTest {
                 .thenReturn(Optional.of(vendorUser));
         when(vendorProfileRepository.findByUser_Id(any()))
                 .thenReturn(Optional.of(vendorProfile));
-        when(orderItemRepository.findByVendorIdOrderByOrder_CreatedAtDesc(any()))
+        // The vendor id comes from the signed-in user's profile; cancelled orders are excluded.
+        when(orderItemRepository.findByVendorIdAndOrder_StatusNotOrderByOrder_CreatedAtDesc(
+                vendorProfile.getId(), OrderStatus.CANCELLED))
                 .thenReturn(List.of(line));
 
         List<VendorOrderLineResponse> lines = orderService.getVendorLines("shop@example.com");
@@ -237,6 +275,7 @@ class OrderServiceTest {
         assertThat(dto.productName()).isEqualTo("Widget");
         assertThat(dto.quantity()).isEqualTo(3);
         assertThat(dto.lineSubtotal()).isEqualByComparingTo("6.000");
+        assertThat(dto.orderStatus()).isEqualTo(OrderStatus.PLACED);
         // The vendor DTO structurally carries no customer e-mail or invoice.
     }
 }
