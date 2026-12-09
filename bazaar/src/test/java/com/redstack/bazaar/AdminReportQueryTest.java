@@ -83,7 +83,6 @@ class AdminReportQueryTest {
         order(OrderStatus.DELIVERED, units(6, 2), units(7, 1));
         order(OrderStatus.CANCELLED, units(7, 100));
         order(OrderStatus.PLACED, units(6, 100));
-        order(OrderStatus.COMPLETED, units(5, 100));
 
         assertThat(reports.topProducts())
                 .extracting(TopProductResponse::productId, TopProductResponse::quantitySold)

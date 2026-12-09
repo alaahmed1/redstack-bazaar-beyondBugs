@@ -197,14 +197,12 @@ class OrderStatusServiceTest {
                 Arguments.of(OrderStatus.PLACED, OrderStatus.PLACED),
                 Arguments.of(OrderStatus.PLACED, OrderStatus.SHIPPED),
                 Arguments.of(OrderStatus.PLACED, OrderStatus.DELIVERED),
-                Arguments.of(OrderStatus.PLACED, OrderStatus.COMPLETED),
                 Arguments.of(OrderStatus.PAID, OrderStatus.PLACED),
                 Arguments.of(OrderStatus.PAID, OrderStatus.DELIVERED),
                 Arguments.of(OrderStatus.SHIPPED, OrderStatus.CANCELLED),
                 Arguments.of(OrderStatus.SHIPPED, OrderStatus.PAID),
                 Arguments.of(OrderStatus.DELIVERED, OrderStatus.CANCELLED),
-                Arguments.of(OrderStatus.CANCELLED, OrderStatus.PAID),
-                Arguments.of(OrderStatus.COMPLETED, OrderStatus.DELIVERED)
+                Arguments.of(OrderStatus.CANCELLED, OrderStatus.PAID)
         );
     }
 

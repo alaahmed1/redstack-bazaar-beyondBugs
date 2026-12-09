@@ -18,8 +18,7 @@ import java.util.Set;
  * Admin reports (F14). All aggregation happens in the database.
  *
  * <p>Sales policy: only {@code PAID}, {@code SHIPPED} and {@code DELIVERED}
- * orders count. {@code PLACED} is not yet paid and {@code CANCELLED} was undone.
- * The legacy {@code COMPLETED} status is not counted.</p>
+ * orders count. {@code PLACED} is not yet paid and {@code CANCELLED} was undone.</p>
  *
  * <p>Revenue is {@code unit price x quantity + line fee}, summed per group, using
  * the values stored on the order line at checkout. VAT is excluded.</p>
