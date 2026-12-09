@@ -7,6 +7,7 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 
 @RestController
 public class AccountController {
@@ -18,6 +19,7 @@ public class AccountController {
     }
 
     @GetMapping("/api/me")
+    @SecurityRequirement(name = "basicAuth")
     public MeResponse me(Authentication authentication) {
         return accountService.getCurrentAccount(authentication.getName());
     }
