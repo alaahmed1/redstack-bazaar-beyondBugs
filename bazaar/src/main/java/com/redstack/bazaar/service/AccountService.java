@@ -7,6 +7,7 @@ import com.redstack.bazaar.entity.VendorProfile;
 import com.redstack.bazaar.entity.VendorStatus;
 import com.redstack.bazaar.repository.AppUserRepository;
 import com.redstack.bazaar.repository.VendorProfileRepository;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -83,9 +84,17 @@ public class AccountService {
 
         Role role = isVendor ? Role.VENDOR : Role.CUSTOMER;
         String passwordHash = passwordEncoder.encode(request.password());
-        AppUser savedUser = appUserRepository.save(
-                new AppUser(email, passwordHash, role)
-        );
+        AppUser savedUser;
+        try {
+            // Flush now so a concurrent signup with the same e-mail fails here.
+            savedUser = appUserRepository.saveAndFlush(
+                    new AppUser(email, passwordHash, role)
+            );
+        } catch (DataIntegrityViolationException e) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "Email is already registered", e
+            );
+        }
 
         VendorStatus vendorStatus = null;
         if (isVendor) {

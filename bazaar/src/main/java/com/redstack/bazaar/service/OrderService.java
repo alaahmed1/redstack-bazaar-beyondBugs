@@ -8,21 +8,22 @@ import com.redstack.bazaar.entity.AppUser;
 import com.redstack.bazaar.entity.CustomerOrder;
 import com.redstack.bazaar.entity.Invoice;
 import com.redstack.bazaar.entity.OrderItem;
+import com.redstack.bazaar.entity.OrderStatus;
 import com.redstack.bazaar.entity.Product;
 import com.redstack.bazaar.entity.VendorProfile;
 import com.redstack.bazaar.repository.AppUserRepository;
 import com.redstack.bazaar.repository.CustomerOrderRepository;
 import com.redstack.bazaar.repository.InvoiceRepository;
 import com.redstack.bazaar.repository.OrderItemRepository;
-import com.redstack.bazaar.repository.ProductRepository;
 import com.redstack.bazaar.repository.VendorProfileRepository;
-import org.springframework.dao.OptimisticLockingFailureException;
+import com.redstack.bazaar.service.invoice.InvoiceBuilder;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -42,7 +43,6 @@ public class OrderService {
     /** Upper bound on the combined quantity of a single product in one order. */
     private static final long MAX_QUANTITY_PER_PRODUCT = 10_000;
 
-    private final ProductRepository productRepository;
     private final CustomerOrderRepository orderRepository;
     private final InvoiceRepository invoiceRepository;
     private final OrderItemRepository orderItemRepository;
@@ -51,15 +51,13 @@ public class OrderService {
     private final ProductService productService;
     private final InvoiceService invoiceService;
 
-    public OrderService(ProductRepository productRepository,
-                        CustomerOrderRepository orderRepository,
+    public OrderService(CustomerOrderRepository orderRepository,
                         InvoiceRepository invoiceRepository,
                         OrderItemRepository orderItemRepository,
                         AppUserRepository appUserRepository,
                         VendorProfileRepository vendorProfileRepository,
                         ProductService productService,
                         InvoiceService invoiceService) {
-        this.productRepository = productRepository;
         this.orderRepository = orderRepository;
         this.invoiceRepository = invoiceRepository;
         this.orderItemRepository = orderItemRepository;
@@ -82,34 +80,22 @@ public class OrderService {
 
         CustomerOrder order = new CustomerOrder(customerEmail);
 
+        // Update stock rows in product-id order so that concurrent checkouts and
+        // cancellations cannot deadlock. Order lines keep the request order.
+        Map<UUID, Product> products = new HashMap<>();
+        quantities.keySet().stream()
+                .sorted()
+                .forEach(id -> products.put(id, productService.adjustStock(id, -quantities.get(id))));
+
         for (Map.Entry<UUID, Integer> entry : quantities.entrySet()) {
-            UUID productId = entry.getKey();
             int quantity = entry.getValue();
-
-            Product product = productRepository.findById(productId)
-                    .orElseThrow(() -> new ResponseStatusException(
-                            HttpStatus.NOT_FOUND, "Product not found: " + productId));
-
-            if (product.getStock() < quantity) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT,
-                        "Out of stock for product " + product.getName()
-                                + " (requested " + quantity + ", available " + product.getStock() + ")");
-            }
-
-            // Reduce stock. saveAndFlush forces the @Version check now, so a
-            // lost race surfaces here (and rolls back) instead of at commit.
-            product.setStock(product.getStock() - quantity);
-            try {
-                productRepository.saveAndFlush(product);
-            } catch (OptimisticLockingFailureException e) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT,
-                        "Stock changed concurrently for product " + product.getName()
-                                + ", please retry");
-            }
+            Product product = products.get(entry.getKey());
 
             BigDecimal unitPrice = product.getPrice();
             BigDecimal lineSubtotal = unitPrice.multiply(BigDecimal.valueOf(quantity));
-            BigDecimal lineFee = productService.calculateExtraFee(product.getCategory(), lineSubtotal);
+            // Round per line so the invoice totals equal the sum of the stored lines.
+            BigDecimal lineFee = productService.calculateExtraFee(product.getCategory(), lineSubtotal)
+                    .setScale(InvoiceBuilder.MONEY_SCALE, InvoiceBuilder.ROUNDING);
             UUID vendorId = (product.getVendor() != null) ? product.getVendor().getId() : null;
 
             order.addItem(new OrderItem(
@@ -163,7 +149,8 @@ public class OrderService {
                         HttpStatus.FORBIDDEN, "Vendor profile not found"));
 
         return orderItemRepository
-                .findByVendorIdOrderByOrder_CreatedAtDesc(vendor.getId())
+                .findByVendorIdAndOrder_StatusNotOrderByOrder_CreatedAtDesc(
+                        vendor.getId(), OrderStatus.CANCELLED)
                 .stream()
                 .map(OrderMapper::toVendorLine)
                 .toList();
@@ -188,19 +175,37 @@ public class OrderService {
      */
     private Map<UUID, Integer> consolidate(List<OrderItemRequest> items) {
         Map<UUID, Long> totals = new LinkedHashMap<>();
+
         for (OrderItemRequest item : items) {
-            totals.merge(item.productId(), (long) item.quantity(), Long::sum);
+            if (item.quantity() <= 0) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST, "Quantity must be positive");
+            }
+
+            long total;
+
+            try {
+                total = Math.addExact(
+                        totals.getOrDefault(item.productId(), 0L),
+                        (long) item.quantity()
+                );
+            } catch (ArithmeticException e) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST, "Combined quantity overflow");
+            }
+
+            if (total > MAX_QUANTITY_PER_PRODUCT) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Maximum quantity per product is " + MAX_QUANTITY_PER_PRODUCT);
+            }
+
+            totals.put(item.productId(), total);
         }
 
         Map<UUID, Integer> quantities = new LinkedHashMap<>();
-        totals.forEach((productId, total) -> {
-            if (total <= 0 || total > MAX_QUANTITY_PER_PRODUCT) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                        "Invalid total quantity " + total + " for product " + productId
-                                + " (must be between 1 and " + MAX_QUANTITY_PER_PRODUCT + ")");
-            }
-            quantities.put(productId, total.intValue());
-        });
+        totals.forEach((id, total) -> quantities.put(id, total.intValue()));
+
         return quantities;
     }
 }

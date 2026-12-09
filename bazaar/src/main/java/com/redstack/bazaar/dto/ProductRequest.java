@@ -7,9 +7,12 @@ import java.util.UUID;
 
 public class ProductRequest {
 
+    // Text limits match the VARCHAR2(255 CHAR) columns of PRODUCT.
     @NotBlank
+    @Size(max = 255)
     private String name;
 
+    @Size(max = 255)
     private String description;
 
     @NotNull
@@ -22,9 +25,14 @@ public class ProductRequest {
     @NotNull
     private Category category;
 
+    @Size(max = 255)
     private String size;
+
     private Integer warrantyMonths;
+
+    @Size(max = 255)
     private String material;
+
     private Integer minAge;
 
     // Vendor selected by admin

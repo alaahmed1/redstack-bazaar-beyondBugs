@@ -42,7 +42,8 @@ final class OrderMapper {
                 item.getQuantity(),
                 item.getUnitPrice(),
                 item.getLineSubtotal(),
-                item.getLineFee()
+                item.getLineFee(),
+                item.getOrder().getStatus()
         );
     }
 

@@ -1,5 +1,6 @@
 package com.redstack.bazaar.repository;
 
+import com.redstack.bazaar.dto.LowStockProductResponse;
 import com.redstack.bazaar.entity.Product;
 import com.redstack.bazaar.enums.Category;
 
@@ -10,6 +11,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.UUID;
 
 public interface ProductRepository extends JpaRepository<Product, UUID> {
@@ -29,4 +31,13 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
             @Param("maxPrice") BigDecimal maxPrice,
             Pageable pageable
     );
+
+    /** Products with stock strictly below the threshold, emptiest first. */
+    @Query("""
+            SELECT new com.redstack.bazaar.dto.LowStockProductResponse(p.id, p.name, p.stock)
+            FROM Product p
+            WHERE p.stock < :threshold
+            ORDER BY p.stock ASC, p.name ASC, p.id ASC
+            """)
+    List<LowStockProductResponse> findLowStock(@Param("threshold") int threshold);
 }
