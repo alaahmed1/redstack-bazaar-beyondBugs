@@ -16,8 +16,8 @@ import java.util.UUID;
 
 @Entity
 @Table(name = "vendor_profiles")
-public class VendorProfile {
-
+public class
+VendorProfile {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;

@@ -2,7 +2,8 @@
 <project version="4">
   <component name="ProjectModuleManager">
     <modules>
-      <module fileurl="file://$PROJECT_DIR$/.idea/bazaar.iml" filepath="$PROJECT_DIR$/.idea/bazaar.iml" />
+      <module fileurl="file://$PROJECT_DIR$/bazaar/bazaar.iml" filepath="$PROJECT_DIR$/bazaar/bazaar.iml" />
+      <module fileurl="file://$PROJECT_DIR$/.idea/redstack-bazaar-beyondBugs.iml" filepath="$PROJECT_DIR$/.idea/redstack-bazaar-beyondBugs.iml" />
     </modules>
   </component>
 </project>
