@@ -59,7 +59,7 @@ public class OrderStatusService {
             case SHIPPED ->
                     targetStatus == OrderStatus.DELIVERED;
 
-            case DELIVERED, CANCELLED, COMPLETED -> false;
+            case DELIVERED, CANCELLED -> false;
         };
 
         if (!validTransition) {

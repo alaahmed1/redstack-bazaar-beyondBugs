@@ -1,0 +1,55 @@
+name: CI
+
+# Runs the full Maven test suite on every pull request (and on pushes to main).
+# Most tests are plain unit tests or use H2 in-memory; the @SpringBootTest
+# integration tests need a real Oracle, so we start one as a service container
+# that mirrors docker-compose.yaml.
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+
+jobs:
+  build-and-test:
+    name: Build & test (Maven + Oracle)
+    runs-on: ubuntu-latest
+
+    services:
+      oracle:
+        image: gvenzl/oracle-free:23-slim-faststart
+        env:
+          # Throwaway credentials for the CI database only.
+          ORACLE_PASSWORD: oracle_admin_pw
+          APP_USER: bazaar_app
+          APP_USER_PASSWORD: bazaar_pw
+        ports:
+          - 1521:1521
+        # healthcheck.sh ships with the gvenzl image and reports when the DB is open.
+        options: >-
+          --health-cmd "healthcheck.sh"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 30
+          --health-start-period 90s
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      - name: Run tests
+        working-directory: bazaar
+        env:
+          # application.properties reads these via ${DB_URL} / ${DB_USERNAME} / ${DB_PASSWORD}.
+          DB_URL: jdbc:oracle:thin:@//localhost:1521/FREEPDB1
+          DB_USERNAME: bazaar_app
+          DB_PASSWORD: bazaar_pw
+        run: |
+          chmod +x ./mvnw
+          ./mvnw -B --no-transfer-progress test
