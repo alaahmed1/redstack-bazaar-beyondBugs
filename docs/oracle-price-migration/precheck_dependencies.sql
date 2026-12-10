@@ -1,9 +1,10 @@
 -- precheck_dependencies.sql : run as SYSDBA. Changes nothing.
-SET SERVEROUTPUT ON
 SET DEFINE OFF
 WHENEVER SQLERROR EXIT FAILURE
 WHENEVER OSERROR EXIT FAILURE
 ALTER SESSION SET CONTAINER = FREEPDB1;
+-- After the container switch, which discards the output buffer setting.
+SET SERVEROUTPUT ON
 
 DECLARE
   v_total NUMBER := 0;

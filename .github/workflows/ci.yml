@@ -94,5 +94,6 @@ jobs:
           } 2>&1 | tee rehearsal.log
           # sqlplus can exit 0 without running a script, so require each result.
           for result in 'PRECHECK PASSED' 'MIGRATION COMPLETE' 'MIGRATED VALUES VERIFIED' 'ROLLBACK VERIFIED'; do
-            grep -q "$result" rehearsal.log || { echo "missing: $result"; exit 1; }
+            grep -q "$result" rehearsal.log ||
+              { echo "::error::missing: $result | $(tail -c 1500 rehearsal.log | tr '\n' ' ')"; exit 1; }
           done
