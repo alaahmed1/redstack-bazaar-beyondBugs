@@ -1,5 +1,6 @@
 package com.redstack.bazaar.service;
 
+import com.redstack.bazaar.dto.ProductResponse;
 import com.redstack.bazaar.entity.Product;
 import com.redstack.bazaar.repository.ProductRepository;
 import org.junit.jupiter.api.Test;
@@ -8,9 +9,12 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.math.BigDecimal;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -27,6 +31,9 @@ class ProductServiceTest {
 
     @Mock
     private ProductRepository productRepository;
+
+    @Mock
+    private ExchangeRateClient exchangeRateClient;
 
     @InjectMocks
     private ProductService productService;
@@ -140,5 +147,58 @@ class ProductServiceTest {
                 .asInstanceOf(throwable(ResponseStatusException.class))
                 .extracting(ResponseStatusException::getStatusCode)
                 .isEqualTo(HttpStatus.CONFLICT);
+    }
+
+    @Test
+    void getProductByIdConvertsPriceWhenRateIsAvailable() {
+        UUID id = UUID.randomUUID();
+        Product product = product(id, 5);
+        product.setPrice(new BigDecimal("10.000"));
+
+        when(productRepository.findById(id)).thenReturn(Optional.of(product));
+        when(exchangeRateClient.getExchangeRate("USD"))
+                .thenReturn(new BigDecimal("2.6"));
+
+        ProductResponse response = productService.getProductById(id, "usd");
+
+        // 10.000 OMR * 2.6, rounded to 2 dp.
+        assertThat(response.getPrice()).isEqualByComparingTo("26.00");
+        assertThat(response.getCurrency()).isEqualTo("USD");
+    }
+
+    @Test
+    void getProductByIdFallsBackToOmrWhenRateIsUnavailable() {
+        UUID id = UUID.randomUUID();
+        Product product = product(id, 5);
+        product.setPrice(new BigDecimal("10.000"));
+
+        when(productRepository.findById(id)).thenReturn(Optional.of(product));
+        when(exchangeRateClient.getExchangeRate("USD")).thenReturn(null);
+
+        ProductResponse response = productService.getProductById(id, "usd");
+
+        // Rate lookup failed: price stays in OMR, unconverted.
+        assertThat(response.getPrice()).isEqualByComparingTo("10.000");
+        assertThat(response.getCurrency()).isEqualTo("OMR");
+    }
+
+    @Test
+    void searchProductsRejectsMinPriceAboveMaxPrice() {
+        assertThatThrownBy(() -> productService.searchProducts(
+                null, null, new BigDecimal("10"), new BigDecimal("5"),
+                PageRequest.of(0, 10)))
+                .asInstanceOf(throwable(ResponseStatusException.class))
+                .extracting(ResponseStatusException::getStatusCode)
+                .isEqualTo(HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
+    void searchProductsRejectsUnknownSortField() {
+        assertThatThrownBy(() -> productService.searchProducts(
+                null, null, null, null,
+                PageRequest.of(0, 10, Sort.by("bogus"))))
+                .asInstanceOf(throwable(ResponseStatusException.class))
+                .extracting(ResponseStatusException::getStatusCode)
+                .isEqualTo(HttpStatus.BAD_REQUEST);
     }
 }
