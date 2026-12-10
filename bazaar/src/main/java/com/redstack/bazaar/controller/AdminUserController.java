@@ -35,6 +35,15 @@ public class AdminUserController {
         return adminUserService.updateUserRole(id, request.role());
     }
 
+    @org.springframework.web.bind.annotation.GetMapping("/vendors")
+    @PreAuthorize("hasRole('ADMIN')")
+    public java.util.List<AdminVendorResponse> listVendors(
+            @org.springframework.web.bind.annotation.RequestParam(required = false)
+            com.redstack.bazaar.entity.VendorStatus status
+    ) {
+        return adminUserService.listVendors(status);
+    }
+
     @PatchMapping("/vendors/{id}/status")
     @PreAuthorize("hasRole('ADMIN')")
     public AdminVendorResponse updateVendorStatus(

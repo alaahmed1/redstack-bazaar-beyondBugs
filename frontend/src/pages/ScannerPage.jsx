@@ -1,8 +1,10 @@
 import { useRef, useState } from 'react'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Alert, Badge, Button, Group, Text, TextInput } from '@mantine/core'
 import { IconAlertCircle } from '@tabler/icons-react'
 import { Link } from 'react-router-dom'
-import { ErrorState, LoadingState, UnavailableState } from '../components/States'
+import { scansApi } from '../api/services'
+import { ErrorState, LoadingState } from '../components/States'
 import { Money } from '../components/Money'
 import { PageHeader } from '../components/PageHeader'
 import { StockBadge } from '../components/StatusBadge'
@@ -10,6 +12,33 @@ import { useAuth } from '../features/auth/useAuth'
 import { useProduct } from '../features/products/queries'
 import { extractProductId, SCANNER_ELEMENT_ID, useScanner } from '../features/scanner/useScanner'
 import { CATEGORY_LABELS } from '../utils/categories'
+
+function StockIntake({ productId }) {
+  const queryClient = useQueryClient()
+  const [sequence, setSequence] = useState('')
+  const intake = useMutation({
+    mutationFn: (value) => scansApi.create(productId, value),
+    onSuccess: () => {
+      // Cleared so that pressing Enter again does not add the same receipt twice.
+      setSequence('')
+      for (const key of ['product', 'products', 'reports']) {
+        queryClient.invalidateQueries({ queryKey: [key] })
+      }
+    },
+  })
+  const value = sequence.trim()
+  return (
+    <form style={{ marginTop: 16 }} onSubmit={(e) => { e.preventDefault(); if (value && !intake.isPending) intake.mutate(value) }}>
+      <Group align="flex-end" gap="xs">
+        <TextInput label="Receipt sequence" placeholder="For example bbc" maxLength={2000} style={{ flex: 1 }}
+          value={sequence} onChange={(e) => { setSequence(e.currentTarget.value); intake.reset() }} />
+        <Button type="submit" loading={intake.isPending} disabled={!value}>Add to stock</Button>
+      </Group>
+      {intake.error && <Alert mt="sm" color="red" radius="md" role="alert" title="Stock not added">{intake.error.message}</Alert>}
+      {intake.data && <Alert mt="sm" color="green" radius="md" role="status">Added {intake.data.unitsAdded} units. Stock is now {intake.data.stockNow}.</Alert>}
+    </form>
+  )
+}
 
 function ScannedProduct({ id, canEdit }) {
   const { data, isPending, error, refetch } = useProduct(id)
@@ -32,6 +61,7 @@ function ScannedProduct({ id, canEdit }) {
         <Button component={Link} to={`/products/${data.id}`} variant="default" size="xs">Open product</Button>
         {canEdit && <Button component={Link} to={`/${canEdit}/products/${data.id}/edit`} size="xs">Edit product</Button>}
       </Group>
+      <StockIntake key={data.id} productId={data.id} />
     </div>
   )
 }
@@ -55,12 +85,6 @@ export function ScannerPage() {
   return (
     <>
       <PageHeader eyebrow={user.role.toLowerCase()} title="Scanner" />
-      <div style={{ marginBottom: 16 }}>
-        <UnavailableState title="Stock intake is not enabled yet">
-          You can look products up here. Adding stock from a scan is switched off until the server
-          limits it to staff and admins and the barcode format is confirmed.
-        </UnavailableState>
-      </div>
       <div className="bb-two-col" style={{ alignItems: 'start' }}>
         <div data-reveal className="bb-card">
           <div style={{ background: 'var(--brand-primary)', borderRadius: 22, minHeight: 280, display: 'grid', placeItems: 'center', overflow: 'hidden' }}>
@@ -83,7 +107,7 @@ export function ScannerPage() {
         </div>
         <div data-reveal className="bb-card">
           {productId ? <ScannedProduct id={productId} canEdit={editScope} />
-            : <Text size="sm" c="dimmed">Scan or enter a product ID to see its stock and price.</Text>}
+            : <Text size="sm" c="dimmed">Scan or enter a product ID to see its stock and price, then add a delivery to it.</Text>}
         </div>
       </div>
     </>

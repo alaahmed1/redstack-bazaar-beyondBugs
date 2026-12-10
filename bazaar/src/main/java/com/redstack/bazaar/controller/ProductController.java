@@ -38,6 +38,12 @@ public class ProductController {
                         category, q, minPrice, maxPrice, pageable));
     }
 
+    // The signed-in vendor's own products
+    @GetMapping("/mine")
+    public java.util.List<ProductResponse> getOwnProducts() {
+        return productService.getOwnProducts();
+    }
+
     // Get product with requested currency
     @GetMapping("/{id}")
     public ResponseEntity<ProductResponse> getProductById(

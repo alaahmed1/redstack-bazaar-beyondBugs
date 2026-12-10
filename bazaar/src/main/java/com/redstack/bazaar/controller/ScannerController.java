@@ -14,6 +14,7 @@ public class ScannerController {
     private final SequenceDecoder decoder = new BarcodeSequenceDecoder();
 
     @GetMapping("/decode")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('STAFF','ADMIN')")
     public List<Integer> decode(@RequestParam String input) {
         return decoder.decode(input);
     }

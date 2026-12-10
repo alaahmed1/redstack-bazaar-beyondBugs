@@ -12,6 +12,8 @@ export const authApi = {
 
 export const productsApi = {
   list: (params) => api.get('/products', { params }).then(data),
+  // The signed-in vendor's own products.
+  mine: () => api.get('/products/mine').then(data),
   get: (id) => api.get(`/products/${id}`).then(data),
   create: (body) => api.post('/products', body).then(data),
   update: (id, body) => api.put(`/products/${id}`, body).then(data),
@@ -34,7 +36,13 @@ export const invoicesApi = {
   }).then(data),
 }
 
+export const scansApi = {
+  // Decodes a delivery receipt and adds the units to the product's stock.
+  create: (productId, sequence) => api.post('/inventory/scans', { productId, sequence }).then(data),
+}
+
 export const adminApi = {
+  vendors: () => api.get('/admin/vendors').then(data),
   // `vendorId` is the vendor profile ID; status is APPROVED or BLOCKED.
   setVendorStatus: (vendorId, status) => api.patch(`/admin/vendors/${vendorId}/status`, { status }).then(data),
 }

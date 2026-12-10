@@ -17,6 +17,11 @@ public class ProductRequest {
 
     @NotNull
     @Positive
+    // Reject extra decimals instead of letting the database round them
+    // silently. The 12-digit limit fits the NUMBER(19,3) column and is the
+    // largest range a browser can send without losing precision.
+    @Digits(integer = 12, fraction = 3,
+            message = "Price must have at most 12 whole digits and 3 decimal places")
     private BigDecimal price;
 
     @PositiveOrZero
@@ -67,6 +72,11 @@ public class ProductRequest {
     }
 
     public void setPrice(BigDecimal price) {
+        // 1.2500 is the same amount as 1.250: drop surplus zeros before the
+        // decimal-place check. Digits other than zero are left for it to reject.
+        if (price != null && price.scale() > 3 && price.stripTrailingZeros().scale() <= 3) {
+            price = price.setScale(3);
+        }
         this.price = price;
     }
 

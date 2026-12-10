@@ -37,7 +37,7 @@ public class ScanController {
     }
 
     @PostMapping
-    @PreAuthorize("hasRole('STAFF')")
+    @PreAuthorize("hasAnyRole('STAFF','ADMIN')")
     public ResponseEntity<ScanResponse> createScan(
             @Valid @RequestBody ScanRequest request,
             @RequestHeader(value = "X-Forwarded-For", required = false) String forwardedIp,

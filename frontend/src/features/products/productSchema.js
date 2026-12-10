@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { CATEGORIES, CLOTHING_SIZES } from '../../utils/categories'
+import { priceSchema } from './priceSchema'
 
 const number = z.union([z.number(), z.string()]).transform((v) => (v === '' || v == null ? undefined : Number(v)))
 
@@ -9,7 +10,7 @@ export function buildProductSchema({ isEdit, isAdmin }) {
     name: z.string().trim().min(1, 'Name is required').max(255, 'At most 255 characters'),
     description: z.string().max(255, 'At most 255 characters').optional(),
     category: z.enum(CATEGORIES, { error: 'Choose a category' }),
-    price: number.refine((v) => v != null && v > 0, 'Price must be greater than 0'),
+    price: priceSchema,
     stock: number.optional(),
     size: z.string().optional(),
     warrantyMonths: number.optional(),

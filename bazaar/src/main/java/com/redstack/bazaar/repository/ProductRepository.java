@@ -19,6 +19,8 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
 
     Optional<Product> findByNameAndVendor_Id(String name, UUID vendorId);
 
+    List<Product> findByVendor_IdOrderByNameAsc(UUID vendorId);
+
     // Search and filter products
     @Query("""
             SELECT p FROM Product p

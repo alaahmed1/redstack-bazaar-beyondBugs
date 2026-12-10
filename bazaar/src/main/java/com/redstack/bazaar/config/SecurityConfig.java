@@ -46,10 +46,11 @@ public class SecurityConfig {
                         // 401 in place of the real 400/404/409.
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/signup").permitAll()
+                        // Must come before the public "/api/products/*" rule.
+                        .requestMatchers(HttpMethod.GET, "/api/products/mine").hasRole("VENDOR")
                         .requestMatchers(HttpMethod.GET,
                                 "/api/products",
                                 "/api/products/*",
-                                "/api/scanner/decode",
                                 "/docs",
                                 "/docs/**",
                                 "/swagger-ui.html",

@@ -6,7 +6,7 @@ name: CI
 # that mirrors docker-compose.yaml.
 on:
   push:
-    branches: [ main ]
+    branches: [ main, feature/beyond-bazaar-final-validation ]
   pull_request:
 
 jobs:
@@ -53,3 +53,47 @@ jobs:
         run: |
           chmod +x ./mvnw
           ./mvnw -B --no-transfer-progress test
+
+  migration-rehearsal:
+    name: Price migration rehearsal (Oracle)
+    runs-on: ubuntu-latest
+
+    services:
+      oracle:
+        image: gvenzl/oracle-free:23-slim-faststart
+        env:
+          # Throwaway credentials for the CI database only.
+          ORACLE_PASSWORD: oracle_admin_pw
+          APP_USER: bazaar_app
+          APP_USER_PASSWORD: bazaar_pw
+        options: >-
+          --health-cmd "healthcheck.sh"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 30
+          --health-start-period 90s
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Migrate sample data, verify, roll back
+        env:
+          ORACLE: ${{ job.services.oracle.id }}
+          APP: bazaar_app/bazaar_pw@//localhost:1521/FREEPDB1
+        run: |
+          set -euo pipefail
+          docker cp docs/oracle-price-migration "$ORACLE":/tmp/migration
+          run() { docker exec "$ORACLE" sqlplus -L -S "$1" "@/tmp/migration/$2" < /dev/null; }
+          {
+            run "$APP" ci/seed.sql
+            run "/ as sysdba" precheck_dependencies.sql
+            run "$APP" migrate_product_price.sql
+            run "$APP" ci/verify.sql
+            run "$APP" ci/rollback.sql
+          } 2>&1 | tee rehearsal.log
+          # sqlplus can exit 0 without running a script, so require each result.
+          for result in 'PRECHECK PASSED' 'MIGRATION COMPLETE' 'MIGRATED VALUES VERIFIED' 'ROLLBACK VERIFIED'; do
+            grep -q "$result" rehearsal.log ||
+              { echo "::error::missing: $result | $(tail -c 1500 rehearsal.log | tr '\n' ' ')"; exit 1; }
+          done
