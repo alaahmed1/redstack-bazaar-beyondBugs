@@ -23,6 +23,7 @@ import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
 import java.util.UUID;
@@ -64,7 +65,11 @@ class DemoDataSeederTest {
     private DemoDataSeeder seeder() {
         PasswordEncoder encoder = new BCryptPasswordEncoder();
         ProductService productService = new ProductService();
-        ScanService scanService = new ScanService(productRepository, scanRecordRepository);
+        // ScanService.processScan now adjusts stock through ProductService.adjustStock,
+        // which only needs the product repository; the other @Autowired fields of
+        // ProductService stay unused when seeding the demo scan.
+        ReflectionTestUtils.setField(productService, "productRepository", productRepository);
+        ScanService scanService = new ScanService(productRepository, scanRecordRepository, productService);
 
         return new DemoDataSeeder(
                 appUserRepository,
