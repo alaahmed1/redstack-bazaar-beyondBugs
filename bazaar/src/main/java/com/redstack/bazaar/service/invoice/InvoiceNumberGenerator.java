@@ -36,6 +36,10 @@ public class InvoiceNumberGenerator {
     /** Present only in unit tests (deterministic, no database). */
     private final AtomicLong testCounter;
 
+    /** Used instead of the Oracle sequence when the database is H2. */
+    private final AtomicLong h2Counter = new AtomicLong();
+    private volatile boolean useH2Sequence;
+
     @Autowired
     public InvoiceNumberGenerator(JdbcTemplate jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
@@ -53,13 +57,29 @@ public class InvoiceNumberGenerator {
      * highest invoice number already stored. An existing sequence is never
      * dropped or reset, so restarts and extra instances keep numbers unique.
      * Database errors are not swallowed: startup fails instead of restarting
-     * the numbering at 1. Runs after the schema is ready.
+     * the numbering at 1. Runs after the schema is ready. H2 (manual testing)
+     * gets an in-memory counter, seeded the same way.
      */
     @EventListener(ApplicationReadyEvent.class)
     void initSequence() {
-        if (jdbcTemplate == null || sequenceExists()) {
+        if (jdbcTemplate == null) {
             return;
         }
+
+        String databaseProduct = jdbcTemplate.execute(
+                (org.springframework.jdbc.core.ConnectionCallback<String>) connection ->
+                        connection.getMetaData().getDatabaseProductName());
+
+        if ("H2".equalsIgnoreCase(databaseProduct)) {
+            useH2Sequence = true;
+            h2Counter.set(highestStoredInvoiceNumberFromRows());
+            return;
+        }
+
+        if (sequenceExists()) {
+            return;
+        }
+
         long startFrom = highestStoredInvoiceNumber() + 1;
         try {
             jdbcTemplate.execute("CREATE SEQUENCE " + SEQUENCE_NAME
@@ -92,11 +112,46 @@ public class InvoiceNumberGenerator {
         return max != null ? max : 0L;
     }
 
+    /** Same as {@link #highestStoredInvoiceNumber()}, without Oracle-only functions. */
+    private long highestStoredInvoiceNumberFromRows() {
+        return jdbcTemplate.query("SELECT invoice_number FROM invoice", rs -> {
+            long highest = 0;
+
+            while (rs.next()) {
+                String number = rs.getString(1);
+
+                if (number == null) {
+                    continue;
+                }
+
+                int separator = number.lastIndexOf('-');
+                if (separator < 0) {
+                    continue;
+                }
+
+                String suffix = number.substring(separator + 1);
+
+                if (suffix.matches("\\d+")) {
+                    highest = Math.max(highest, Long.parseLong(suffix));
+                }
+            }
+
+            return highest;
+        });
+    }
+
     /** Produce the next unique invoice number. */
     public String next() {
-        long sequence = (testCounter != null)
-                ? testCounter.incrementAndGet()
-                : nextFromOracleSequence();
+        long sequence;
+
+        if (testCounter != null) {
+            sequence = testCounter.incrementAndGet();
+        } else if (useH2Sequence) {
+            sequence = h2Counter.incrementAndGet();
+        } else {
+            sequence = nextFromOracleSequence();
+        }
+
         return format(sequence);
     }
 
