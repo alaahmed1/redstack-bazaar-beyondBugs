@@ -23,7 +23,7 @@ public class AccountController {
     public MeResponse me(Authentication authentication) {
         return accountService.getCurrentAccount(authentication.getName());
     }
-
+//test
     @PostMapping("/api/auth/signup")
     @ResponseStatus(HttpStatus.CREATED)
     public MeResponse signup(@Valid @RequestBody SignupRequest request) {
