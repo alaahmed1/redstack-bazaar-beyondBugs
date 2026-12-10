@@ -1,5 +1,6 @@
 package com.redstack.bazaar;
 
+import com.jayway.jsonpath.JsonPath;
 import com.redstack.bazaar.entity.AppUser;
 import com.redstack.bazaar.entity.Product;
 import com.redstack.bazaar.entity.Role;
@@ -22,6 +23,7 @@ import java.util.Base64;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -181,6 +183,82 @@ class ScannerApiTest {
                         .header(HttpHeaders.AUTHORIZATION, basic(email, "secret123"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(scanJson(UUID.randomUUID(), "aa")))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+    }
+
+    // --- scan history (read) ---
+
+    private String postScanAndGetId(String email, UUID productId, String sequence) throws Exception {
+        String body = mockMvc.perform(post(SCANS)
+                        .header(HttpHeaders.AUTHORIZATION, basic(email, "secret123"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(scanJson(productId, sequence)))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return JsonPath.read(body, "$.scanId");
+    }
+
+    @Test
+    void staffCanFetchScanById() throws Exception {
+        String email = createUser("secret123", Role.STAFF);
+        UUID productId = createProduct(5);
+        String scanId = postScanAndGetId(email, productId, "abbcc");
+
+        mockMvc.perform(get(SCANS + "/" + scanId)
+                        .header(HttpHeaders.AUTHORIZATION, basic(email, "secret123")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.scanId").value(scanId))
+                .andExpect(jsonPath("$.productId").value(productId.toString()))
+                .andExpect(jsonPath("$.unitsAdded").value(8))
+                .andExpect(jsonPath("$.boxes.length()").value(2))
+                .andExpect(jsonPath("$.scannedBy").value(email));
+    }
+
+    @Test
+    void staffCanListScanHistory() throws Exception {
+        String email = createUser("secret123", Role.STAFF);
+        UUID productId = createProduct(5);
+        postScanAndGetId(email, productId, "abbcc");
+
+        mockMvc.perform(get(SCANS)
+                        .header(HttpHeaders.AUTHORIZATION, basic(email, "secret123")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.productId=='" + productId + "')]").isNotEmpty());
+    }
+
+    @Test
+    void adminCanReadScanHistory() throws Exception {
+        String email = createUser("secret123", Role.ADMIN);
+
+        mockMvc.perform(get(SCANS)
+                        .header(HttpHeaders.AUTHORIZATION, basic(email, "secret123")))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void scanHistoryWithoutCredentialsReturns401() throws Exception {
+        mockMvc.perform(get(SCANS))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+    }
+
+    @Test
+    void customerCannotReadScanHistoryReturns403() throws Exception {
+        String email = createUser("secret123", Role.CUSTOMER);
+
+        mockMvc.perform(get(SCANS)
+                        .header(HttpHeaders.AUTHORIZATION, basic(email, "secret123")))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @Test
+    void unknownScanIdReturns404Json() throws Exception {
+        String email = createUser("secret123", Role.STAFF);
+
+        mockMvc.perform(get(SCANS + "/" + UUID.randomUUID())
+                        .header(HttpHeaders.AUTHORIZATION, basic(email, "secret123")))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("NOT_FOUND"));
     }

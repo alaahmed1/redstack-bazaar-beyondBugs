@@ -1,5 +1,6 @@
 package com.redstack.bazaar.controller;
 
+import com.redstack.bazaar.dto.ScanHistoryResponse;
 import com.redstack.bazaar.dto.ScanRequest;
 import com.redstack.bazaar.dto.ScanResponse;
 import com.redstack.bazaar.service.ScanService;
@@ -12,6 +13,9 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/inventory/scans")
@@ -46,5 +50,17 @@ public class ScanController {
         ScanResponse response = scanService.processScan(request, sourceIp, authentication);
 
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    @GetMapping
+    @PreAuthorize("hasAnyRole('STAFF','ADMIN')")
+    public List<ScanHistoryResponse> listScans() {
+        return scanService.listScans();
+    }
+
+    @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('STAFF','ADMIN')")
+    public ScanHistoryResponse getScan(@PathVariable UUID id) {
+        return scanService.getScan(id);
     }
 }

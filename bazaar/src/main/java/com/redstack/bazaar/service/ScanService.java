@@ -1,5 +1,6 @@
 package com.redstack.bazaar.service;
 
+import com.redstack.bazaar.dto.ScanHistoryResponse;
 import com.redstack.bazaar.dto.ScanRequest;
 import com.redstack.bazaar.dto.ScanResponse;
 import com.redstack.bazaar.entity.Product;
@@ -16,6 +17,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 
 @Service
 public class ScanService {
@@ -69,5 +71,32 @@ public class ScanService {
 
         String scannedBy = (authentication != null) ? authentication.getName() : null;
         return new ScanResponse(saved.getId(), boxes, unitsAdded, product.getStock(), scannedBy);
+    }
+
+    /** Full scan history, newest first (staff/admin). */
+    @Transactional(readOnly = true)
+    public List<ScanHistoryResponse> listScans() {
+        return scanRecordRepository.findAllByOrderByTimestampDesc().stream()
+                .map(this::toHistory)
+                .toList();
+    }
+
+    /** A single scan by id (staff/admin); 404 if it does not exist. */
+    @Transactional(readOnly = true)
+    public ScanHistoryResponse getScan(UUID scanId) {
+        ScanRecord record = scanRecordRepository.findById(scanId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Scan not found"));
+        return toHistory(record);
+    }
+
+    private ScanHistoryResponse toHistory(ScanRecord record) {
+        List<Integer> boxes = (record.getOutput() != null) ? record.getOutput() : List.of();
+        int unitsAdded = boxes.stream().mapToInt(Integer::intValue).sum();
+        UUID productId = (record.getProduct() != null) ? record.getProduct().getId() : null;
+        String productName = (record.getProduct() != null) ? record.getProduct().getName() : null;
+        return new ScanHistoryResponse(
+                record.getId(), productId, productName, boxes, unitsAdded,
+                record.getUsername(), record.getSourceIp(), record.getTimestamp());
     }
 }
