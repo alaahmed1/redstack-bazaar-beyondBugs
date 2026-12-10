@@ -46,6 +46,16 @@ public class AdminUserService {
         }
 
         AppUser account = findUser(userId);
+
+        // Demoting the only admin would leave no one able to reach /api/admin/**.
+        // The admin rows stay locked until commit, so a second demotion waits
+        // here and then sees the result of the first.
+        if (account.getRole() == Role.ADMIN && newRole != Role.ADMIN
+                && appUserRepository.findAllByRoleForUpdate(Role.ADMIN).size() <= 1) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "Cannot remove the last administrator");
+        }
+
         VendorProfile profile = vendorProfileRepository.findByUser_Id(userId)
                 .orElse(null);
 
@@ -94,6 +104,17 @@ public class AdminUserService {
 
         profile.setStatus(newStatus);
 
+        return toVendorResponse(profile);
+    }
+
+    @Transactional(readOnly = true)
+    public java.util.List<AdminVendorResponse> listVendors(VendorStatus status) {
+        return vendorProfileRepository.findForAdmin(status).stream()
+                .map(AdminUserService::toVendorResponse)
+                .toList();
+    }
+
+    private static AdminVendorResponse toVendorResponse(VendorProfile profile) {
         return new AdminVendorResponse(
                 profile.getId(),
                 profile.getUser().getId(),

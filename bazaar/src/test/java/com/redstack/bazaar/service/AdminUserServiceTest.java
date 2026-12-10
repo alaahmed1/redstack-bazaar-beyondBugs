@@ -66,6 +66,31 @@ class AdminUserServiceTest {
     }
 
     @Test
+    void refusesToDemoteTheLastAdmin() {
+        AppUser admin = user(Role.ADMIN);
+        UUID id = UUID.randomUUID();
+        when(appUserRepository.findById(id)).thenReturn(Optional.of(admin));
+        when(appUserRepository.findAllByRoleForUpdate(Role.ADMIN)).thenReturn(java.util.List.of(admin));
+
+        assertThatThrownBy(() -> adminUserService.updateUserRole(id, Role.CUSTOMER))
+                .satisfies(throwable -> assertStatus(throwable, HttpStatus.CONFLICT));
+        assertThat(admin.getRole()).isEqualTo(Role.ADMIN);
+    }
+
+    @Test
+    void demotesAnAdminWhenAnotherAdminRemains() {
+        AppUser admin = user(Role.ADMIN);
+        UUID id = UUID.randomUUID();
+        when(appUserRepository.findById(id)).thenReturn(Optional.of(admin));
+        when(appUserRepository.findAllByRoleForUpdate(Role.ADMIN))
+                .thenReturn(java.util.List.of(admin, user(Role.ADMIN)));
+
+        AdminUserResponse response = adminUserService.updateUserRole(id, Role.STAFF);
+
+        assertThat(response.role()).isEqualTo(Role.STAFF);
+    }
+
+    @Test
     void rejectsNullRole() {
         assertThatThrownBy(() -> adminUserService.updateUserRole(UUID.randomUUID(), null))
                 .satisfies(throwable -> assertStatus(throwable, HttpStatus.BAD_REQUEST));

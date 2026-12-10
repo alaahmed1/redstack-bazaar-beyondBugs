@@ -10,7 +10,6 @@ import { PageHeader } from '../components/PageHeader'
 import { useAuth } from '../features/auth/useAuth'
 import { useProduct } from '../features/products/queries'
 import { buildProductSchema, EMPTY_PRODUCT, toRequestBody } from '../features/products/productSchema'
-import { rememberCreatedProduct } from '../features/vendor/createdProducts'
 import { VendorStatusBanner } from '../features/vendor/VendorStatusBanner'
 import { CATEGORIES, CATEGORY_LABELS, CLOTHING_SIZES } from '../utils/categories'
 
@@ -36,9 +35,8 @@ function ProductForm({ scope, product, isEdit }) {
       const body = toRequestBody(values, { isEdit, isAdmin })
       return isEdit ? productsApi.update(product.id, body) : productsApi.create(body)
     },
-    onSuccess: (savedProduct) => {
+    onSuccess: () => {
       setSaved(true)
-      if (!isEdit && !isAdmin) rememberCreatedProduct(user.id, savedProduct.id)
       queryClient.invalidateQueries({ queryKey: ['products'] })
       queryClient.invalidateQueries({ queryKey: ['product'] })
       queryClient.invalidateQueries({ queryKey: ['reports'] })
@@ -73,10 +71,10 @@ function ProductForm({ scope, product, isEdit }) {
             <Select label="Category" required allowDeselect={false} data={CATEGORIES.map((c) => ({ value: c, label: CATEGORY_LABELS[c] }))}
               value={field.value} onChange={field.onChange} error={errors.category?.message} />
           )} />
-          {numberField('price', 'Price (OMR)', { min: 0, decimalScale: 3, fixedDecimalScale: false, required: true })}
+          {numberField('price', 'Price (OMR)', { min: 0, required: true, description: 'Up to 3 decimal places.' })}
           {numberField('stock', 'Stock quantity', { min: 0, allowDecimal: false, disabled: isEdit,
             description: isEdit ? 'Stock is set when a product is created; the API does not change it on update.' : undefined })}
-          {isAdmin && !isEdit && <TextInput label="Vendor ID" description="Required for admins. Find vendor IDs in Reports > Revenue by vendor." error={errors.vendorId?.message} {...register('vendorId')} />}
+          {isAdmin && !isEdit && <TextInput label="Vendor ID" description="Required for admins. Find vendor IDs on the Vendors page." error={errors.vendorId?.message} {...register('vendorId')} />}
 
           <Text className="bb-heading" mt="sm">{CATEGORY_LABELS[category]} details</Text>
           {category === 'CLOTHES' && (

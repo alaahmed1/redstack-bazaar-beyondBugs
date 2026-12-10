@@ -113,6 +113,23 @@ public class ProductService {
         return response;
     }
 
+    // The signed-in vendor's own products. The vendor comes from the login,
+    // never from the request, so one vendor cannot ask for another's list.
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasRole('VENDOR')")
+    public java.util.List<ProductResponse> getOwnProducts() {
+
+        VendorProfile vendor = vendorProfileRepository
+                .findByUser_Id(getCurrentUser().getId())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.FORBIDDEN, "Vendor profile not found"));
+
+        return productRepository.findByVendor_IdOrderByNameAsc(vendor.getId())
+                .stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
     // Add a new product
     @Transactional
     @PreAuthorize("hasAnyRole('ADMIN', 'VENDOR')")

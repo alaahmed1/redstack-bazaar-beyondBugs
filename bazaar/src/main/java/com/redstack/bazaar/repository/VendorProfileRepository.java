@@ -14,4 +14,13 @@ public interface VendorProfileRepository extends JpaRepository<VendorProfile, UU
     Optional<VendorProfile> findByUser_Id(UUID userId);
 
     Page<VendorProfile> findAllByStatus(VendorStatus status, Pageable pageable);
+
+    /** Vendor profiles with their accounts; a null status means all of them. */
+    @org.springframework.data.jpa.repository.Query("""
+            SELECT v FROM VendorProfile v JOIN FETCH v.user
+            WHERE (:status IS NULL OR v.status = :status)
+            ORDER BY v.shopName, v.id
+            """)
+    java.util.List<VendorProfile> findForAdmin(
+            @org.springframework.data.repository.query.Param("status") VendorStatus status);
 }
