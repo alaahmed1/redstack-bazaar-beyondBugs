@@ -8,7 +8,7 @@
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test": "node --test test/priceSchema.test.mjs",
+    "test": "node --test test/priceSchema.test.mjs test/cart.test.mjs",
     "test:e2e": "node e2e/journeys.e2e.mjs"
   },
   "dependencies": {

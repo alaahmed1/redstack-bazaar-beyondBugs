@@ -9,13 +9,14 @@ const Row = ({ label, children, strong }) => (
   </Group>
 )
 
-export function InvoiceCard({ invoice }) {
+export function InvoiceCard({ invoice, cancelled = false }) {
   return (
     <section data-reveal className="bb-card" aria-label="Invoice">
       <Group justify="space-between" mb="sm">
         <span className="bb-display" style={{ fontSize: 18 }}>Beyond Bazaar</span>
         <Text fw={500}>Invoice</Text>
       </Group>
+      {cancelled && <Text size="sm" c="red" mb="sm">Order cancelled. This invoice is kept as a record of the original order.</Text>}
       <div style={{ borderTop: '1px solid var(--border-default)', paddingTop: 8 }}>
         <Row label="Invoice no.">{invoice.invoiceNumber}</Row>
         <Row label="Date">{formatDate(invoice.issuedAt)}</Row>

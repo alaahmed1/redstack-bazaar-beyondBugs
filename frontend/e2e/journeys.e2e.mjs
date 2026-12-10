@@ -349,6 +349,229 @@ await step('a skipped status is refused, and cancelling restores stock', async (
   assert.equal(await stockOf(productId), before)
 })
 
+// ---- cart editing, checkout review and customer cancellation
+const cartStamp = Date.now()
+const catalogue = {
+  shirt: { name: `E2E Shirt ${cartStamp}`, price: 10, stock: 3, category: 'CLOTHES', size: 'M' },
+  radio: { name: `E2E Radio ${cartStamp}`, price: 100, stock: 5, category: 'ELECTRONICS', warrantyMonths: 12 },
+  kite: { name: `E2E Kite ${cartStamp}`, price: 4, stock: 9, category: 'TOYS', minAge: 3 },
+}
+const { shirt, radio, kite } = catalogue
+const shop = await newPage()
+const line = (item) => shop.getByRole('group', { name: item.name, exact: true })
+const totals = () => shop.getByRole('group', { name: 'Totals' })
+const total = (amount) => totals().getByText(amount, { exact: true }).waitFor()
+const increase = (item) => shop.getByRole('button', { name: `Increase quantity of ${item.name}` })
+const decrease = (item) => shop.getByRole('button', { name: `Decrease quantity of ${item.name}` })
+const remove = (item) => shop.getByRole('button', { name: `Remove ${item.name}` })
+const cancelButton = () => shop.getByRole('button', { name: 'Cancel Order', exact: true })
+const dialog = () => shop.getByRole('dialog')
+const shows = (status) => shop.getByText(status, { exact: true }).first().waitFor()
+const addToCart = async (item) => {
+  await go(shop, `/products/${item.id}`)
+  await shop.getByRole('button', { name: 'Add to cart' }).click()
+  await see(shop, 'Added to your cart.')
+}
+const orderViaApi = async (item, quantity, ...statuses) => {
+  const made = await api('POST', '/orders', { as: customerAuth, data: { items: [{ productId: item.id, quantity }] } })
+  assert.equal(made.status, 201, JSON.stringify(made.body))
+  for (const status of statuses) await advance(made.body.orderId, status)
+  return made.body.orderId
+}
+const advance = async (orderId, status) => {
+  const moved = await api('PATCH', `/orders/${orderId}/status`, { as: staffAuth, data: { status } })
+  assert.equal(moved.status, 200, JSON.stringify(moved.body))
+}
+const cancelViaApi = (orderId) => api('POST', `/orders/${orderId}/cancel`, { as: customerAuth })
+const stocks = () => Promise.all([stockOf(shirt.id), stockOf(radio.id)])
+
+await step('customer adds several products to the cart', async () => {
+  for (const item of Object.values(catalogue)) {
+    const made = await api('POST', '/products', { as: vendorAuth, data: item })
+    assert.equal(made.status, 201, JSON.stringify(made.body))
+    item.id = made.body.id
+  }
+  await signIn(shop, email, password)
+  for (const item of Object.values(catalogue)) await addToCart(item)
+  await go(shop, '/cart')
+  await see(shop, '3 items')
+  // 10 + 100 + 4, 2% fee on the radio, then 5% VAT
+  await total('114.000')
+  await total('2.000')
+  await total('5.800')
+  await total('121.800')
+})
+await step('removing one item keeps the others and updates count and totals', async () => {
+  await remove(kite).click()
+  await line(kite).waitFor({ state: 'detached' })
+  await line(shirt).waitFor()
+  await line(radio).waitFor()
+  await see(shop, '2 items')
+  await total('117.600')
+})
+await step('quantity goes up and down, and stops at the available stock', async () => {
+  assert.ok(await decrease(shirt).isDisabled(), 'quantity could go below 1')
+  await increase(shirt).click()
+  await increase(shirt).click()
+  await line(shirt).getByText('No more in stock: all 3 are in your cart.').waitFor()
+  assert.ok(await increase(shirt).isDisabled(), 'quantity could exceed stock')
+  await total('138.600')
+  await decrease(shirt).click()
+  await see(shop, '3 items')
+  // 120 + 2 fee + 6.100 VAT
+  await total('128.100')
+})
+await step('the cart is unchanged after navigation and refresh', async () => {
+  await go(shop, '/catalog')
+  await go(shop, '/cart')
+  await total('128.100')
+  await shop.reload({ waitUntil: 'networkidle' })
+  await total('128.100')
+  assert.equal(await line(kite).count(), 0, 'removed item came back')
+})
+await step('stock sold elsewhere is explained and blocks checkout until fixed', async () => {
+  const rival = await orderViaApi(shirt, 2)
+  await shop.reload({ waitUntil: 'networkidle' })
+  await line(shirt).getByText(/Not enough stock: only 1 left/).waitFor()
+  assert.ok(await shop.getByRole('button', { name: 'Checkout' }).isDisabled(), 'checkout was allowed')
+  assert.equal((await cancelViaApi(rival)).status, 200)
+  await shop.reload({ waitUntil: 'networkidle' })
+  await total('128.100')
+  assert.ok(await shop.getByRole('button', { name: 'Checkout' }).isEnabled())
+})
+await step('checkout review shows prices and totals, and items can be changed there', async () => {
+  await addToCart(kite)
+  await go(shop, '/checkout')
+  await line(shirt).getByText('10.000').waitFor()
+  await line(shirt).getByText('20.000').waitFor()
+  for (const label of ['Order subtotal', 'Additional fees', 'VAT (5%)', 'Grand total']) await totals().getByText(label).waitFor()
+  await total('132.300')
+  await increase(kite).click()
+  await total('136.500')
+  await remove(kite).click()
+  await total('128.100')
+})
+await checkLayout(shop, ['/cart', '/checkout'])
+
+let uiOrder = ''
+await step('checkout places an order with the corrected cart', async () => {
+  await go(shop, '/checkout')
+  await shop.getByRole('button', { name: 'Continue to payment' }).click()
+  await shop.getByRole('button', { name: 'Place order' }).click()
+  await shop.waitForURL(/\/orders\/.+\/confirmation/)
+  uiOrder = new URL(shop.url()).pathname.split('/')[2]
+  await see(shop, /128\.100/)
+  assert.deepEqual(await stocks(), [1, 4])
+})
+await step('a placed order offers cancellation and asks to confirm the entire order', async () => {
+  await go(shop, `/orders/${uiOrder}`)
+  await cancelButton().click()
+  await dialog().getByText(/cancels the entire order/).waitFor()
+  await dialog().getByRole('button', { name: 'Keep order' }).click()
+  await dialog().waitFor({ state: 'detached' })
+  await cancelButton().waitFor()
+  assert.deepEqual(await stocks(), [1, 4])
+})
+await step('a failed cancellation is reported and changes nothing', async () => {
+  const pattern = (url) => url.pathname.endsWith('/cancel')
+  await shop.route(pattern, (route) => route.fulfill({
+    status: 409, contentType: 'application/json',
+    body: JSON.stringify({ status: 409, code: 'CONFLICT', message: 'Stock changed concurrently, please retry' }),
+  }))
+  await cancelButton().click()
+  await dialog().getByRole('button', { name: 'Cancel entire order' }).click()
+  await dialog().getByRole('alert').filter({ hasText: 'please retry' }).waitFor()
+  await dialog().getByRole('button', { name: 'Keep order' }).click()
+  await shop.unroute(pattern)
+  await cancelButton().waitFor()
+  assert.deepEqual(await stocks(), [1, 4])
+})
+await step('customer cancels the order and the stock returns', async () => {
+  await cancelButton().click()
+  await dialog().getByRole('button', { name: 'Cancel entire order' }).click()
+  await see(shop, 'Your order was cancelled')
+  await shows('Cancelled')
+  await see(shop, 'Order cancelled')
+  await cancelButton().waitFor({ state: 'detached' })
+  assert.deepEqual(await stocks(), [3, 5])
+})
+await step('order history shows the cancellation without signing out', async () => {
+  await shop.getByRole('link', { name: 'All orders' }).click()
+  await shop.getByRole('article').first().getByText('Cancelled', { exact: true }).waitFor()
+})
+await step('the invoice of a cancelled order stays viewable and downloadable', async () => {
+  await go(shop, `/orders/${uiOrder}`)
+  await see(shop, /INV-\d{4}-\d{6}/)
+  await see(shop, /kept as a record of the original order/)
+  await see(shop, /128\.100/)
+  assert.equal(await cancelButton().count(), 0)
+  const download = watch(shop.waitForEvent('download'))
+  await shop.getByRole('button', { name: /download/i }).first().click()
+  assert.ok((await download).suggestedFilename())
+})
+await step('a second cancellation is rejected and restores nothing more', async () => {
+  const again = await cancelViaApi(uiOrder)
+  assert.equal(again.status, 409)
+  assert.equal(again.body.message, 'This order is already cancelled')
+  assert.deepEqual(await stocks(), [3, 5])
+})
+await step('a paid order can be cancelled', async () => {
+  const orderId = await orderViaApi(radio, 2, 'PAID')
+  await go(shop, `/orders/${orderId}`)
+  await cancelButton().click()
+  await dialog().getByRole('button', { name: 'Cancel entire order' }).click()
+  await shows('Cancelled')
+  assert.equal(await stockOf(radio.id), 5)
+})
+await step('shipped and delivered orders cannot be cancelled', async () => {
+  const orderId = await orderViaApi(radio, 1, 'PAID', 'SHIPPED')
+  for (const status of ['Shipped', 'Delivered']) {
+    if (status === 'Delivered') await advance(orderId, 'DELIVERED')
+    await go(shop, `/orders/${orderId}`)
+    await shows(status)
+    await shop.reload({ waitUntil: 'networkidle' })
+    await shows(status)
+    assert.equal(await cancelButton().count(), 0, `cancel offered when ${status}`)
+    assert.equal((await cancelViaApi(orderId)).status, 409)
+  }
+  assert.equal(await stockOf(radio.id), 4)
+})
+await step('an order shipped while the page is open is refused and refreshed', async () => {
+  const orderId = await orderViaApi(radio, 1, 'PAID')
+  await go(shop, `/orders/${orderId}`)
+  await cancelButton().click()
+  await advance(orderId, 'SHIPPED')
+  await dialog().getByRole('button', { name: 'Cancel entire order' }).click()
+  await dialog().getByText(/because it is shipped/).waitFor()
+  await dialog().getByRole('button', { name: 'Keep order' }).click()
+  // The timeline always names every step, so wait for the action itself to go.
+  await cancelButton().waitFor({ state: 'detached' })
+})
+await step('an item added while the session is still loading is not lost', async () => {
+  const session = (url) => url.pathname === '/api/me'
+  await shop.route(session, async (route) => { await shop.waitForTimeout(4000); await route.continue() })
+  const restored = watch(shop.waitForResponse((r) => session(new URL(r.url()))))
+  await shop.goto(`${BASE}/products/${kite.id}`)
+  await shop.getByRole('button', { name: 'Add to cart' }).click()
+  await see(shop, 'Added to your cart.')
+  await restored
+  await shop.unroute(session)
+  await go(shop, '/cart')
+  // The account's own cart must hold it, not just the guest cart shown while loading.
+  const kept = await shop.evaluate((id) => Object.entries(localStorage)
+    .some(([key, value]) => key.startsWith('bb.cart:') && value.includes(id)), kite.id)
+  assert.ok(kept, 'the item was left in the guest cart')
+  await line(kite).waitFor()
+})
+await step('removing the last item shows the empty cart', async () => {
+  await go(shop, '/cart')
+  await remove(kite).click()
+  await see(shop, 'Your cart is empty')
+  await shop.reload({ waitUntil: 'networkidle' })
+  await see(shop, 'Your cart is empty')
+})
+await done(shop)
+
 // ---- scanner
 async function lookUp(scope) {
   await go(page, `/${scope}/scanner`)
