@@ -8,4 +8,7 @@ import java.util.UUID;
 
 public interface ScanRecordRepository
         extends JpaRepository<ScanRecord, UUID> {
+
+    boolean existsByProduct_IdAndInputAndUsername(
+            UUID productId, String input, String username);
 }

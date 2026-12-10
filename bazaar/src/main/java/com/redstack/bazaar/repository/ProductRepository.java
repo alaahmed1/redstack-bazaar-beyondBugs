@@ -12,9 +12,12 @@ import org.springframework.data.domain.Pageable;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 public interface ProductRepository extends JpaRepository<Product, UUID> {
+
+    Optional<Product> findByNameAndVendor_Id(String name, UUID vendorId);
 
     // Search and filter products
     @Query("""
