@@ -13,7 +13,7 @@ const topColumns = columnHelper.columns([
   columnHelper.accessor('quantitySold', { header: 'Units sold' }),
 ])
 const vendorColumns = columnHelper.columns([
-  columnHelper.accessor('shopName', { header: 'Vendor' }),
+  columnHelper.accessor('shopName', { header: 'Vendor', cell: (c) => c.getValue() ?? 'No vendor' }),
   columnHelper.accessor('quantitySold', { header: 'Units' }),
   columnHelper.accessor('itemsRevenue', { header: 'Items', cell: (c) => <Money value={c.getValue()} /> }),
   columnHelper.accessor('lineFees', { header: 'Fees', cell: (c) => <Money value={c.getValue()} /> }),
@@ -60,7 +60,7 @@ export function AdminReportsPage() {
       </Section>
       <Section title="Revenue by vendor" query={vendors} empty="No vendor sales yet.">
         {(rows) => (<>
-          <SimpleBarChart money ariaLabel="Revenue by vendor" data={rows.map((r) => ({ label: r.shopName, value: Number(r.revenue) }))} />
+          <SimpleBarChart money ariaLabel="Revenue by vendor" data={rows.map((r) => ({ label: r.shopName ?? 'No vendor', value: Number(r.revenue) }))} />
           <DataTable columns={vendorColumns} data={rows} caption="Revenue by vendor" />
         </>)}
       </Section>

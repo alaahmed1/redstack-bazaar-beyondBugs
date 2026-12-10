@@ -34,6 +34,11 @@ export const invoicesApi = {
   }).then(data),
 }
 
+export const adminApi = {
+  // `vendorId` is the vendor profile ID; status is APPROVED or BLOCKED.
+  setVendorStatus: (vendorId, status) => api.patch(`/admin/vendors/${vendorId}/status`, { status }).then(data),
+}
+
 export const reportsApi = {
   topProducts: () => api.get('/admin/reports/top-products').then(data),
   vendorRevenue: () => api.get('/admin/reports/revenue/vendors').then(data),

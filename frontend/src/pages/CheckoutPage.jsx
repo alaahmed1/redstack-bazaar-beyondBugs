@@ -55,6 +55,11 @@ export function CheckoutPage() {
     // A timeout can still mean the server created the order: refresh the list so My orders shows the truth.
     onError: (error) => {
       if (error.code === 'NETWORK') queryClient.invalidateQueries({ queryKey: ['orders'] })
+      // Out of stock (409) or deleted (404): the cached catalog is out of date.
+      if (error.status === 409 || error.status === 404) {
+        queryClient.invalidateQueries({ queryKey: ['products'] })
+        queryClient.invalidateQueries({ queryKey: ['product'] })
+      }
     },
   })
 

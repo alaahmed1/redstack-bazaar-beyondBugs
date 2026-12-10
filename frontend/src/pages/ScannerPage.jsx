@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { Alert, Badge, Button, Group, Text, TextInput } from '@mantine/core'
 import { IconAlertCircle } from '@tabler/icons-react'
 import { Link } from 'react-router-dom'
-import { ErrorState, LoadingState } from '../components/States'
+import { ErrorState, LoadingState, UnavailableState } from '../components/States'
 import { Money } from '../components/Money'
 import { PageHeader } from '../components/PageHeader'
 import { StockBadge } from '../components/StatusBadge'
@@ -55,6 +55,12 @@ export function ScannerPage() {
   return (
     <>
       <PageHeader eyebrow={user.role.toLowerCase()} title="Scanner" />
+      <div style={{ marginBottom: 16 }}>
+        <UnavailableState title="Stock intake is not enabled yet">
+          You can look products up here. Adding stock from a scan is switched off until the server
+          limits it to staff and admins and the barcode format is confirmed.
+        </UnavailableState>
+      </div>
       <div className="bb-two-col" style={{ alignItems: 'start' }}>
         <div data-reveal className="bb-card">
           <div style={{ background: 'var(--brand-primary)', borderRadius: 22, minHeight: 280, display: 'grid', placeItems: 'center', overflow: 'hidden' }}>

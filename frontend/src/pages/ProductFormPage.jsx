@@ -10,6 +10,7 @@ import { PageHeader } from '../components/PageHeader'
 import { useAuth } from '../features/auth/useAuth'
 import { useProduct } from '../features/products/queries'
 import { buildProductSchema, EMPTY_PRODUCT, toRequestBody } from '../features/products/productSchema'
+import { rememberCreatedProduct } from '../features/vendor/createdProducts'
 import { VendorStatusBanner } from '../features/vendor/VendorStatusBanner'
 import { CATEGORIES, CATEGORY_LABELS, CLOTHING_SIZES } from '../utils/categories'
 
@@ -35,10 +36,12 @@ function ProductForm({ scope, product, isEdit }) {
       const body = toRequestBody(values, { isEdit, isAdmin })
       return isEdit ? productsApi.update(product.id, body) : productsApi.create(body)
     },
-    onSuccess: () => {
+    onSuccess: (savedProduct) => {
       setSaved(true)
+      if (!isEdit && !isAdmin) rememberCreatedProduct(user.id, savedProduct.id)
       queryClient.invalidateQueries({ queryKey: ['products'] })
       queryClient.invalidateQueries({ queryKey: ['product'] })
+      queryClient.invalidateQueries({ queryKey: ['reports'] })
     },
   })
 

@@ -8,21 +8,27 @@ import { HomePage } from '../pages/HomePage'
 import { CatalogPage } from '../pages/CatalogPage'
 import { ProductDetailPage } from '../pages/ProductDetailPage'
 import { CartPage } from '../pages/CartPage'
-import { CheckoutPage } from '../pages/CheckoutPage'
-import { OrderConfirmationPage } from '../pages/OrderConfirmationPage'
-import { MyOrdersPage } from '../pages/MyOrdersPage'
-import { OrderDetailPage } from '../pages/OrderDetailPage'
-import { AccountPage } from '../pages/AccountPage'
 import { NoAccessPage, NotFoundPage } from '../pages/StatusPages'
-import { VendorDashboardPage } from '../pages/vendor/VendorDashboardPage'
-import { VendorOrdersPage } from '../pages/vendor/VendorOrdersPage'
-import { ManageProductsPage } from '../pages/ManageProductsPage'
-import { ProductFormPage } from '../pages/ProductFormPage'
-import { StaffOrdersPage } from '../pages/StaffOrdersPage'
-const ScannerPage = lazy(() => import('../pages/ScannerPage').then((m) => ({ default: m.ScannerPage })))
-const AdminDashboardPage = lazy(() => import('../pages/admin/AdminDashboardPage').then((m) => ({ default: m.AdminDashboardPage })))
-const AdminReportsPage = lazy(() => import('../pages/admin/AdminReportsPage').then((m) => ({ default: m.AdminReportsPage })))
-import { AdminVendorsPage } from '../pages/admin/AdminVendorsPage'
+
+// The shopping pages above load up front. Everything behind a sign-in loads on demand,
+// which keeps charts, tables and the scanner out of the first download.
+const page = (load, name) => lazy(() => load().then((module) => ({ default: module[name] })))
+
+const CheckoutPage = page(() => import('../pages/CheckoutPage'), 'CheckoutPage')
+const OrderConfirmationPage = page(() => import('../pages/OrderConfirmationPage'), 'OrderConfirmationPage')
+const MyOrdersPage = page(() => import('../pages/MyOrdersPage'), 'MyOrdersPage')
+const OrderDetailPage = page(() => import('../pages/OrderDetailPage'), 'OrderDetailPage')
+const AccountPage = page(() => import('../pages/AccountPage'), 'AccountPage')
+const VendorDashboardPage = page(() => import('../pages/vendor/VendorDashboardPage'), 'VendorDashboardPage')
+const VendorProductsPage = page(() => import('../pages/vendor/VendorProductsPage'), 'VendorProductsPage')
+const VendorOrdersPage = page(() => import('../pages/vendor/VendorOrdersPage'), 'VendorOrdersPage')
+const ManageProductsPage = page(() => import('../pages/ManageProductsPage'), 'ManageProductsPage')
+const ProductFormPage = page(() => import('../pages/ProductFormPage'), 'ProductFormPage')
+const StaffOrdersPage = page(() => import('../pages/StaffOrdersPage'), 'StaffOrdersPage')
+const ScannerPage = page(() => import('../pages/ScannerPage'), 'ScannerPage')
+const AdminDashboardPage = page(() => import('../pages/admin/AdminDashboardPage'), 'AdminDashboardPage')
+const AdminReportsPage = page(() => import('../pages/admin/AdminReportsPage'), 'AdminReportsPage')
+const AdminVendorsPage = page(() => import('../pages/admin/AdminVendorsPage'), 'AdminVendorsPage')
 
 export function AppRoutes() {
   return (
@@ -52,7 +58,7 @@ export function AppRoutes() {
       <Route element={<RequireRole roles={['VENDOR']} />}>
         <Route path="vendor" element={<DashboardLayout />}>
           <Route index element={<VendorDashboardPage />} />
-          <Route path="products" element={<ManageProductsPage scope="vendor" />} />
+          <Route path="products" element={<VendorProductsPage />} />
           <Route path="products/new" element={<ProductFormPage scope="vendor" />} />
           <Route path="products/:id/edit" element={<ProductFormPage scope="vendor" />} />
           <Route path="orders" element={<VendorOrdersPage />} />
@@ -72,7 +78,7 @@ export function AppRoutes() {
           <Route index element={<AdminDashboardPage />} />
           <Route path="reports" element={<AdminReportsPage />} />
           <Route path="vendors" element={<AdminVendorsPage />} />
-          <Route path="products" element={<ManageProductsPage scope="admin" />} />
+          <Route path="products" element={<ManageProductsPage />} />
           <Route path="products/new" element={<ProductFormPage scope="admin" />} />
           <Route path="products/:id/edit" element={<ProductFormPage scope="admin" />} />
           <Route path="orders" element={<StaffOrdersPage />} />

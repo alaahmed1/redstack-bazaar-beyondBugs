@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { authApi } from '../../api/services'
 import { setUnauthorizedHandler } from '../../api/client'
+import { adoptGuestCart, removeCart } from '../cart/cartStorage'
 import { AuthContext } from './authContext'
 import { clearToken, encodeBasic, getToken, setToken } from './authStorage'
 
@@ -11,12 +12,19 @@ export function AuthProvider({ children }) {
   const [status, setStatus] = useState(getToken() ? 'loading' : 'anonymous')
   const [sessionExpired, setSessionExpired] = useState(false)
 
-  const logout = useCallback(() => {
+  const endSession = useCallback(() => {
     clearToken()
     setUser(null)
     setStatus('anonymous')
     queryClient.clear()
   }, [queryClient])
+
+  // Signing out also removes the account's cart. An expired session keeps it, so the
+  // same customer finds it again after signing back in.
+  const logout = useCallback(() => {
+    if (user) removeCart(user.id)
+    endSession()
+  }, [user, endSession])
 
   // Restore a session that survived a page refresh.
   useEffect(() => {
@@ -40,15 +48,16 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     setUnauthorizedHandler(() => {
       setSessionExpired(true)
-      logout()
+      endSession()
     })
     return () => setUnauthorizedHandler(null)
-  }, [logout])
+  }, [endSession])
 
   const login = useCallback(async (email, password) => {
     const token = encodeBasic(email, password)
     const me = await authApi.me(token) // throws ApiError on bad credentials
     setToken(token)
+    if (me.role === 'CUSTOMER') adoptGuestCart(me.id)
     setUser(me)
     setStatus('authenticated')
     setSessionExpired(false)

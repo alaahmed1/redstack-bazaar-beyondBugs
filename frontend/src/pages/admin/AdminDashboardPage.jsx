@@ -33,7 +33,7 @@ export function AdminDashboardPage() {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16, marginBottom: 20 }}>
               <Stat label="Revenue" hint="Items plus fees, excl. VAT"><Money value={vendors.data.reduce((s, v) => s + Number(v.revenue), 0)} size={26} strong /></Stat>
               <Stat label="Units sold">{categories.data.reduce((s, c) => s + Number(c.quantitySold), 0)}</Stat>
-              <Stat label="Vendors with sales">{vendors.data.length}</Stat>
+              <Stat label="Vendors with sales">{vendors.data.filter((v) => v.vendorId).length}</Stat>
               <Stat label="Low-stock products" hint="Fewer than 5 units">{lowStock.data.length}</Stat>
             </div>
             <div className="bb-two-col">

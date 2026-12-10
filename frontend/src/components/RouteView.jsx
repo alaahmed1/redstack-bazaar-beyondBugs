@@ -1,6 +1,7 @@
-import { useEffect, useRef } from 'react'
+import { Suspense, useEffect, useRef } from 'react'
 import { Outlet, useLocation, useNavigationType } from 'react-router-dom'
 import { RouteErrorBoundary } from './RouteErrorBoundary'
+import { LoadingState } from './States'
 
 // <main> region for a layout. On navigation it fades the new page in (opacity only, 180ms),
 // returns scroll to the top and moves focus to the region so keyboard and screen-reader users
@@ -22,7 +23,10 @@ export function RouteView({ style }) {
   return (
     <main id="main" ref={mainRef} tabIndex={-1} className="bb-main" style={style}>
       <div key={pathname} className="bb-route">
-        <RouteErrorBoundary><Outlet /></RouteErrorBoundary>
+        {/* Suspense here keeps the navigation on screen while a page's code loads. */}
+        <RouteErrorBoundary>
+          <Suspense fallback={<LoadingState />}><Outlet /></Suspense>
+        </RouteErrorBoundary>
       </div>
     </main>
   )

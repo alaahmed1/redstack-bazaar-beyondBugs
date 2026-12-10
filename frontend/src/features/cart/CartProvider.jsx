@@ -1,26 +1,25 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { MAX_QUANTITY_PER_PRODUCT } from '../../utils/categories'
+import { useAuth } from '../auth/useAuth'
 import { CartContext } from './cartContext'
+import { cartKey, clampQuantity as clamp, loadCart, saveCart } from './cartStorage'
 
-const KEY = 'bb.cart'
-
-function load() {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(KEY) ?? '[]')
-    return Array.isArray(parsed) ? parsed : []
-  } catch {
-    return []
-  }
-}
-
-const clamp = (quantity, stock) =>
-  Math.max(1, Math.min(quantity, MAX_QUANTITY_PER_PRODUCT, stock > 0 ? stock : 1))
+const open = (key) => ({ key, lines: loadCart(key) })
 
 // Cart lines keep a display snapshot; the server prices the order at checkout.
 export function CartProvider({ children }) {
-  const [lines, setLines] = useState(load)
+  const { user } = useAuth()
+  const key = cartKey(user?.id)
+  const [cart, setCart] = useState(() => open(key))
 
-  useEffect(() => { localStorage.setItem(KEY, JSON.stringify(lines)) }, [lines])
+  // Switch carts during render, so another account's lines are never painted or saved.
+  if (cart.key !== key) setCart(open(key))
+  const { lines } = cart
+
+  useEffect(() => { saveCart(cart.key, cart.lines) }, [cart])
+
+  const setLines = useCallback((update) => {
+    setCart((current) => ({ ...current, lines: update(current.lines) }))
+  }, [])
 
   const addProduct = useCallback((product, quantity = 1) => {
     setLines((current) => {
@@ -35,18 +34,18 @@ export function CartProvider({ children }) {
         price: product.price, stock: product.stock, quantity: clamp(quantity, product.stock),
       }]
     })
-  }, [])
+  }, [setLines])
 
   const setQuantity = useCallback((productId, quantity) => {
     setLines((current) => current.map((l) =>
       l.productId === productId ? { ...l, quantity: clamp(quantity, l.stock) } : l))
-  }, [])
+  }, [setLines])
 
   const removeProduct = useCallback((productId) => {
     setLines((current) => current.filter((l) => l.productId !== productId))
-  }, [])
+  }, [setLines])
 
-  const clear = useCallback(() => setLines([]), [])
+  const clear = useCallback(() => setLines(() => []), [setLines])
 
   const value = useMemo(() => ({
     lines,

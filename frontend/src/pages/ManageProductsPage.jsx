@@ -12,13 +12,13 @@ import { Money } from '../components/Money'
 import { PageHeader } from '../components/PageHeader'
 import { StockBadge } from '../components/StatusBadge'
 import { EmptyState, ErrorState, LoadingState } from '../components/States'
-import { useAuth } from '../features/auth/useAuth'
 import { useProducts } from '../features/products/queries'
-import { VendorStatusBanner } from '../features/vendor/VendorStatusBanner'
 import { CATEGORY_LABELS } from '../utils/categories'
 
-export function ManageProductsPage({ scope }) {
-  const { user } = useAuth()
+const BASE = '/admin/products'
+
+// Admin only: vendors get VendorProductsPage, which never shows other vendors' products.
+export function ManageProductsPage() {
   const queryClient = useQueryClient()
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
@@ -27,8 +27,6 @@ export function ManageProductsPage({ scope }) {
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [flash, setFlash] = useState(null)
   const { data, isPending, error, refetch } = useProducts({ page: page - 1, size: 10, ...(q && { q }), sort: 'name,asc' })
-  const base = `/${scope}/products`
-  const canWrite = scope === 'admin' || user.vendorStatus === 'APPROVED'
 
   const remove = useMutation({
     mutationFn: (id) => productsApi.remove(id),
@@ -38,6 +36,7 @@ export function ManageProductsPage({ scope }) {
       // Deleting the last row of the last page would leave an empty page behind.
       if (page > 1 && data?.content.length === 1) setPage(page - 1)
       queryClient.invalidateQueries({ queryKey: ['products'] })
+      queryClient.invalidateQueries({ queryKey: ['reports'] })
     },
   })
 
@@ -51,26 +50,21 @@ export function ManageProductsPage({ scope }) {
       id: 'actions', header: '',
       cell: ({ row }) => (
         <Group gap="xs" justify="flex-end" wrap="nowrap">
-          <Button component={Link} to={`${base}/${row.original.id}/edit`} size="compact-sm" variant="default" disabled={!canWrite}>Edit</Button>
-          <Button size="compact-sm" variant="default" color="red" disabled={!canWrite} onClick={() => { resetRemove(); setToDelete(row.original); setDeleteOpen(true) }}>Delete</Button>
+          <Button component={Link} to={`${BASE}/${row.original.id}/edit`} size="compact-sm" variant="default">Edit</Button>
+          <Button size="compact-sm" variant="default" color="red" onClick={() => { resetRemove(); setToDelete(row.original); setDeleteOpen(true) }}>Delete</Button>
         </Group>
       ),
     }),
-  ]), [base, canWrite, resetRemove])
+  ]), [resetRemove])
 
   return (
     <>
-      <PageHeader eyebrow={scope} title="Products"
+      <PageHeader eyebrow="admin" title="Products"
         actions={[
           <TextInput key="s" aria-label="Search products" placeholder="Search" radius="xl" leftSection={<IconSearch size={16} />}
             value={search} onChange={(e) => { setSearch(e.currentTarget.value); setPage(1) }} />,
-          <Button key="n" component={Link} to={`${base}/new`} disabled={!canWrite}>New product</Button>,
+          <Button key="n" component={Link} to={`${BASE}/new`}>New product</Button>,
         ]} />
-      {scope === 'vendor' && <VendorStatusBanner status={user.vendorStatus} />}
-      <Text className="bb-page-note" mb="sm">
-        The API cannot list products by vendor, so this shows the whole catalog.
-        The server rejects edits and deletes of products you do not own.
-      </Text>
       {flash && <Alert color="green" radius="lg" role="status" mb="sm">{flash}</Alert>}
       <div data-reveal className="bb-card">
         {isPending ? <LoadingState label="Loading products" />
