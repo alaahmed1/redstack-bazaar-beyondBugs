@@ -12,4 +12,7 @@ public interface ScanRecordRepository
 
     /** Scan history, newest first. */
     List<ScanRecord> findAllByOrderByTimestampDesc();
+
+    boolean existsByProduct_IdAndInputAndUsername(
+            UUID productId, String input, String username);
 }
