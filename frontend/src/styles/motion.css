@@ -1,0 +1,71 @@
+/*
+  Beyond Bazaar motion layer.
+  Rules: transform and opacity only, ease-out curves from index.css, UI motion <= 420ms,
+  nothing animates on keyboard-driven or high-frequency actions, hover motion only on real pointers.
+  Everything below is switched off or reduced under prefers-reduced-motion at the end of this file.
+*/
+
+/* ---------- Scroll reveal (see hooks/useScrollReveal.js) ---------- */
+[data-reveal] {
+  transition: opacity var(--dur-slow) var(--ease-out), transform var(--dur-slow) var(--ease-out);
+}
+[data-reveal]:not([data-in]) { opacity: 0; transform: translateY(18px); }
+[data-reveal][data-in] { opacity: 1; transform: none; }
+
+/* ---------- Page transition (see components/RouteView.jsx): opacity only ---------- */
+@keyframes bb-route-in { from { opacity: 0; } to { opacity: 1; } }
+.bb-route { animation: bb-route-in 180ms var(--ease-out) both; }
+
+/* ---------- Buttons: press feedback and explicit transition properties ---------- */
+.mantine-Button-root, .mantine-ActionIcon-root {
+  transition: transform 120ms var(--ease-out), background-color var(--dur-fast) ease, color var(--dur-fast) ease,
+    border-color var(--dur-fast) ease, filter var(--dur-fast) ease, opacity var(--dur-fast) ease;
+}
+.mantine-Button-root:active:not(:disabled):not([data-disabled]),
+.mantine-ActionIcon-root:active:not(:disabled):not([data-disabled]) { transform: scale(0.97); }
+
+/* ---------- Navigation ---------- */
+.bb-navlink { transition: border-color var(--dur-base) var(--ease-out), opacity var(--dur-fast) ease; }
+.bb-sidelink { transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease; }
+.bb-pill.mantine-Button-root { transition: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease, transform 120ms var(--ease-out); }
+
+/* ---------- Product cards: lift the card, ease the artwork ---------- */
+.bb-product__card { position: relative; height: 100%; transition: transform var(--dur-fast) var(--ease-out); }
+.bb-product__media { position: relative; overflow: hidden; border-radius: var(--radius-tile); }
+.bb-product__media > .bb-tile, .bb-feature .bb-tile, .bb-photo img { transition: transform var(--dur-slow) var(--ease-out); }
+.bb-product__card:active { transform: scale(0.99); }
+@media (hover: hover) and (pointer: fine) {
+  .bb-product__card:hover .bb-product__media > .bb-tile, .bb-feature:hover .bb-tile { transform: scale(1.03); }
+  .bb-photo.bb-bleed:hover img { transform: scale(1.015); }
+}
+
+/* ---------- Hero copy: one short staggered entrance on load ---------- */
+.bb-enter > * { animation: bb-fade-up var(--dur-slow) var(--ease-out) both; }
+.bb-enter > :nth-child(2) { animation-delay: 60ms; }
+.bb-enter > :nth-child(3) { animation-delay: 120ms; }
+
+/* ---------- Cart count: short bump when the number changes (see hooks/useBump.js) ---------- */
+@keyframes bb-bump { 0% { transform: scale(1.18); } 100% { transform: scale(1); } }
+.bb-bump { display: inline-block; animation: bb-bump 260ms var(--ease-out); }
+
+/* ---------- Alerts and inline messages ---------- */
+@keyframes bb-fade-up { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.mantine-Alert-root { animation: bb-fade-up var(--dur-base) var(--ease-out) both; }
+
+/* ---------- Segmented control: sliding indicator keeps its own curve ---------- */
+.mantine-SegmentedControl-indicator { transition: transform var(--dur-base) var(--ease-out), width var(--dur-base) var(--ease-out); }
+
+/* ---------- Reduced motion: content is visible at once, no parallax, no large movement ---------- */
+@media (prefers-reduced-motion: reduce) {
+  [data-reveal], [data-reveal]:not([data-in]), [data-reveal][data-in] { opacity: 1 !important; transform: none !important; transition: none !important; }
+  .bb-route { animation: none; }
+  .bb-bump, .mantine-Alert-root, .bb-enter > * { animation: none; }
+  .bb-feature .bb-tile, .bb-photo img { transition: none; }
+  .bb-feature:hover .bb-tile, .bb-photo.bb-bleed:hover img { transform: none; }
+  .bb-product__card, .bb-product__media > .bb-tile, .bb-catcard img { transition: none; }
+  .bb-product__card:hover, .bb-product__card:active, .bb-product__card:hover .bb-product__media > .bb-tile, .bb-catcard:hover img { transform: none; }
+  .mantine-Button-root:active:not(:disabled):not([data-disabled]), .mantine-ActionIcon-root:active:not(:disabled):not([data-disabled]) { transform: none; }
+}
+
+/* Printing and screenshots never hide revealed content. */
+@media print { [data-reveal] { opacity: 1 !important; transform: none !important; } }

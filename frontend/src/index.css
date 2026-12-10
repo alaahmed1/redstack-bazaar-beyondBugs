@@ -1,0 +1,333 @@
+:root {
+  /* Official palette */
+  --palette-plum: #6e1e3b;
+  --palette-yellow: #f9dd8a;
+  --palette-ivory: #f7f6d7;
+  --plum-rgb: 110, 30, 59;
+  --ink-rgb: 38, 8, 19;
+  --light-rgb: 253, 252, 236;
+  --yellow-rgb: 249, 221, 138;
+  /* Brand roles */
+  --brand-primary: var(--palette-plum);
+  --brand-accent: var(--palette-yellow);
+  /* Surfaces */
+  --bg-page: var(--palette-ivory);
+  --bg-surface: #fdfcec;
+  --bg-subtle: #efedcb;
+  --bg-tile: #ecead2;
+  --border-default: rgba(var(--plum-rgb), 0.16);
+  --border-glass: rgba(255, 255, 255, 0.7);
+  --border-hairline: rgba(var(--plum-rgb), 0.1);
+  /* Layered shadows, tinted with the brand plum. */
+  --shadow-card: 0 1px 2px rgba(var(--plum-rgb), 0.04);
+  --shadow-lift: 0 14px 32px -18px rgba(var(--plum-rgb), 0.32);
+  --shadow-float: 0 2px 6px rgba(var(--plum-rgb), 0.05), 0 18px 40px -20px rgba(var(--plum-rgb), 0.3);
+  /* Liquid Glass: three levels (see styles/glass.css). */
+  --glass-opacity-light: 0.58;
+  --glass-opacity-medium: 0.7;
+  --glass-opacity-floating: 0.86;
+  --glass-blur-light: 12px;
+  --glass-blur-medium: 20px;
+  --glass-blur-floating: 28px;
+  --glass-saturate: 145%;
+  /* Clear glass (navigation bars): almost no tint, light blur. A halo around text and icons keeps them readable. */
+  --glass-opacity-clear: 0.12;
+  --glass-blur-clear: 3px;
+  --glass-control-opacity: 0.08;
+  --glass-brightness: 1.18;
+  --glass-halo: 0 0 2px rgb(var(--light-rgb)), 0 0 5px rgb(var(--light-rgb)), 0 0 10px rgba(var(--light-rgb), 0.85);
+  --glass-border-opacity: 0.65;
+  --glass-highlight-opacity: 0.8;
+  --glass-shadow-light: 0 4px 16px -8px rgba(var(--plum-rgb), 0.16);
+  --glass-shadow-medium: 0 8px 32px -8px rgba(var(--plum-rgb), 0.18);
+  --glass-shadow-floating: 0 24px 56px -16px rgba(var(--plum-rgb), 0.34);
+  --glass-radius: 20px;
+  --glass-radius-lg: 24px;
+  --glass-duration: 240ms;
+  /* Reflection: white light from the top, a faint Golden Yellow bounce from below. */
+  --glass-sheen: linear-gradient(165deg, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0.08) 38%, rgba(255, 255, 255, 0) 70%, rgba(var(--yellow-rgb), 0.16) 100%);
+  /* Text */
+  --text-primary: var(--palette-plum);
+  --text-muted: #84485d;
+  --text-inverse: #fdfcec;
+  /* Status badges (background / text) */
+  --status-success-bg: #d9e6c3;
+  --status-success-fg: #2f5524;
+  --status-warning-bg: var(--palette-yellow);
+  --status-warning-fg: #5e3f00;
+  --status-danger-bg: #f2d3cb;
+  --status-danger-fg: #8f1d14;
+  --status-neutral-bg: #e6e3cd;
+  --status-neutral-fg: #55504a;
+  /* Typography: Momo Trust Display for headings, Momo Trust Sans for everything else. */
+  --font-body: 'Momo Trust Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Momo Trust Display', var(--font-body);
+  --text-hero: clamp(34px, 4.6vw, 58px);
+  --text-title: clamp(28px, 3.6vw, 42px);
+  --text-section: clamp(24px, 3vw, 36px);
+  --text-card: 18px;
+  --leading-display: 1.16;
+  --leading-body: 1.55;
+  /* Shape: small, crisp radii */
+  --radius-card: 20px;
+  --radius-card-sm: 16px;
+  --radius-tile: 14px;
+  /* Spacing scale */
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px; --space-7: 48px;
+  --space-section: clamp(56px, 8vw, 112px);
+  /* Motion: one curve family, three durations. UI motion stays at or under 400ms. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --dur-fast: 150ms;
+  --dur-base: 240ms;
+  --dur-slow: 400ms;
+}
+
+/* Mantine reads these for text on white surfaces and dimmed text. */
+:root[data-mantine-color-scheme='light'] {
+  --mantine-color-text: var(--text-primary);
+  --mantine-color-dimmed: var(--text-muted);
+  /* Light alerts and badges use the brand status tokens, not Mantine's default green, yellow and red. */
+  --mantine-color-green-light: var(--status-success-bg);
+  --mantine-color-green-light-color: var(--status-success-fg);
+  --mantine-color-yellow-light: var(--status-warning-bg);
+  --mantine-color-yellow-light-color: var(--status-warning-fg);
+  --mantine-color-red-light: var(--status-danger-bg);
+  --mantine-color-red-light-color: var(--status-danger-fg);
+}
+.mantine-Input-input { --input-bd: var(--border-default); }
+
+#root { position: relative; isolation: isolate; min-height: 100vh; }
+
+/* Text that sits directly on the ivory page. */
+.bb-eyebrow.bb-page-eyebrow { color: var(--text-muted); }
+.bb-page-note { color: var(--text-muted); font-size: 14px; max-width: 62ch; }
+/* Filter pills: selected = Golden Yellow. */
+.bb-pill.mantine-Button-root { background: transparent; color: var(--text-primary); border: 1px solid var(--border-default); }
+.bb-pill.mantine-Button-root[aria-pressed='true'] { background: var(--brand-accent); border-color: var(--brand-primary); }
+
+* { box-sizing: border-box; }
+
+html, body, #root { min-height: 100%; }
+
+body {
+  margin: 0;
+  background-color: var(--bg-page);
+  background-image: radial-gradient(rgba(var(--plum-rgb), 0.13) 1px, transparent 1.5px);
+  background-size: 64px 64px;
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  line-height: var(--leading-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+.bb-display {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: var(--leading-display);
+}
+/* Card-level section headings, plus dialog and drawer titles. */
+.bb-heading, .mantine-Modal-title, .mantine-Drawer-title { font-family: var(--font-display); font-weight: 400; font-size: var(--text-card); line-height: 1.3; text-wrap: balance; }
+
+.bb-eyebrow { font-family: var(--font-body); font-weight: 500; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); }
+.bb-card, .bb-topbar, .bb-mobile-bar { color: var(--text-primary); }
+
+.bb-card {
+  background: var(--bg-surface);
+  border-radius: var(--radius-card);
+  padding: 24px;
+}
+
+.bb-page {
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 16px 24px 40px;
+}
+
+.bb-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  max-width: 920px;
+  margin: 0 auto;
+  background: var(--bg-surface);
+  border-radius: var(--radius-card-sm);
+  padding: 8px 10px 8px 20px;
+}
+
+.bb-topbar nav { display: flex; gap: 28px; }
+
+.bb-navlink {
+  color: var(--text-primary);
+  text-decoration: none;
+  font-family: var(--font-body);
+  font-weight: 500;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  padding: 4px 0;
+  border-bottom: 1px solid transparent;
+}
+.bb-navlink:hover { border-bottom-color: var(--border-default); }
+.bb-navlink.active { border-bottom-color: var(--brand-primary); }
+
+.bb-grid-products {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 40px 20px;
+}
+
+.bb-shell {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: 24px;
+  max-width: 1500px;
+  margin: 0 auto;
+  padding: 16px;
+}
+
+.bb-shell > div, .bb-two-col > * { min-width: 0; }
+
+#bb-scanner video, #bb-scanner canvas { max-width: 100%; height: auto; }
+
+.bb-sidebar {
+  position: sticky;
+  top: 16px;
+  align-self: start;
+  height: calc(100vh - 32px);
+  display: flex;
+  flex-direction: column;
+}
+
+.bb-sidelink {
+  display: block;
+  padding: 11px 16px;
+  border-radius: 8px;
+  color: var(--text-primary);
+  text-decoration: none;
+  font-size: 14px;
+}
+.bb-sidelink:hover { background: var(--bg-subtle); }
+.bb-sidelink.active { background: var(--brand-primary); color: var(--text-inverse); }
+
+.bb-two-col {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  gap: 24px;
+}
+
+.bb-scroll-x { overflow-x: auto; }
+
+.bb-table { overflow-wrap: normal; width: 100%; border-collapse: collapse; font-size: 14px; }
+.bb-table th {
+  text-align: left;
+  font-weight: 400;
+  font-size: 12px;
+  color: var(--text-muted);
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border-default);
+  white-space: nowrap;
+}
+.bb-table td { padding: 14px 12px; border-bottom: 1px solid var(--border-default); vertical-align: middle; }
+.bb-table tr:last-child td { border-bottom: 0; }
+
+.bb-home { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 20px; align-items: stretch; }
+
+.bb-order-total { text-align: right; }
+
+.bb-mobile-bar { display: none; }
+.bb-burger { display: none; }
+.bb-show-sm { display: none; }
+
+:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 2px; }
+/* Double ring: plum inside, light outside, so focus is visible on light and plum surfaces. */
+a:focus-visible, button:focus-visible, [role='button']:focus-visible, summary:focus-visible,
+.mantine-Button-root:focus-visible, .mantine-ActionIcon-root:focus-visible, .mantine-Burger-root:focus-visible,
+.mantine-SegmentedControl-root :focus-visible, .mantine-Pagination-control:focus-visible {
+  outline: 2px solid var(--brand-primary); outline-offset: 2px; box-shadow: 0 0 0 5px var(--text-inverse);
+}
+.bb-main:focus { outline: none; }
+
+/* Skip link: hidden until it receives keyboard focus. */
+.bb-skip { position: absolute; left: 16px; top: -64px; z-index: 1000; background: var(--text-inverse); color: var(--text-primary); padding: 10px 18px; border-radius: 999px; font-size: 14px; text-decoration: none; transition: top var(--dur-fast) var(--ease-out); }
+.bb-skip:focus { top: 12px; }
+
+/* Visually hidden text for screen readers. */
+.bb-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* Long names, emails and ids wrap instead of pushing the layout. */
+.bb-card, .mantine-Alert-root, .bb-mobile-bar { overflow-wrap: anywhere; }
+.bb-display { text-wrap: balance; overflow-wrap: break-word; }
+.bb-card p, .mantine-Text-root { text-wrap: pretty; }
+.bb-table td, .bb-table th, .bb-card strong { font-variant-numeric: tabular-nums; }
+
+@media (max-width: 1100px) {
+  .bb-home { grid-template-columns: minmax(0, 1fr); }
+  .bb-grid-products { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bb-two-col { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 900px) {
+  .bb-burger { display: inline-block; }
+  .bb-shell { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .bb-sidebar { display: none; }
+  .bb-mobile-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--bg-surface);
+    border-radius: var(--radius-card-sm);
+    padding: 10px 16px;
+  }
+  .bb-grid-products { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bb-topbar nav { display: none; }
+}
+
+@media (max-width: 520px) {
+  .bb-page { padding: 10px 12px 32px; }
+  .bb-topbar { padding: 8px 8px 8px 16px; gap: 8px; border-radius: var(--radius-card-sm); }
+  .bb-topbar .bb-display { font-size: 15px !important; }
+  .bb-topbar .mantine-Button-root { padding-inline: 10px; }
+  .bb-hide-sm { display: none; }
+  .bb-show-sm { display: inline-block; }
+  .bb-grid-products { grid-template-columns: minmax(0, 1fr); }
+  .bb-card { padding: 18px; border-radius: var(--radius-card-sm); }
+}
+
+/* Tables become labelled cards on phones so no column is hidden off-screen. */
+@media (max-width: 640px) {
+  .bb-table--stack thead { display: none; }
+  .bb-table--stack, .bb-table--stack tbody, .bb-table--stack tr, .bb-table--stack td { display: block; width: 100%; }
+  .bb-table--stack tr { padding: 10px 0; border-bottom: 1px solid var(--border-default); }
+  .bb-table--stack tr:last-child { border-bottom: 0; }
+  .bb-table--stack td {
+    display: flex; justify-content: space-between; align-items: center; gap: 16px;
+    border: 0; padding: 5px 0; text-align: right; min-height: 32px;
+  }
+  .bb-table--stack td::before { content: attr(data-label); color: var(--text-muted); font-size: 12px; text-align: left; flex-shrink: 0; }
+  .bb-table--stack td[data-label=""]::before { content: none; }
+  .bb-table--stack td[data-label=""] { justify-content: flex-end; }
+  .bb-order-total { text-align: left; }
+}
+
+/* Comfortable touch targets on tablets and phones. */
+@media (max-width: 900px) {
+  .mantine-Button-root, .mantine-ActionIcon-root, .mantine-Burger-root { min-height: 40px; }
+  .mantine-Burger-root { min-width: 40px; }
+  .mantine-ActionIcon-root { min-width: 40px; }
+  .mantine-Chip-label, .bb-sidelink { min-height: 40px; }
+}
+
+/* Plain links inside white surfaces use the brand text colour, not the browser default. */
+.bb-card a:not([class]), .mantine-Alert-root a:not([class]) { color: var(--brand-primary); text-decoration: underline; }
+
+/* Muted text on yellow panels would fall below 4.5:1, so use the primary text colour there. */
+.bb-on-tint { --mantine-color-dimmed: var(--text-primary); }
+.bb-on-tint .bb-eyebrow { color: var(--text-primary); }
+
+/* Portalled surfaces (dialogs, drawers, menus, select lists) sit outside the cards, so set their text colour. */
+.mantine-Modal-content, .mantine-Drawer-content, .mantine-Popover-dropdown, .mantine-Menu-dropdown { color: var(--text-primary); }
+

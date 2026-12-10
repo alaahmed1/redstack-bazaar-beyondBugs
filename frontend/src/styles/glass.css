@@ -1,0 +1,238 @@
+/*
+  Beyond Bazaar Liquid Glass.
+
+  Four levels, all driven by the --glass-* tokens in index.css:
+    clear     top navigation and mobile bar
+    light     filter bar, search field, summary tiles
+    medium    sidebar, checkout summary, buy box, sign-in panel
+    floating  dialogs, drawers, menus, select lists
+
+  Everything else (product images, tables, forms, long content) stays opaque.
+  Only a few elements on a page use backdrop-filter, and no blur covers the full screen.
+*/
+
+/* ---------- Background colour fields, so the glass has something to refract ---------- */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(60vw 60vh at 92% 8%, rgba(var(--yellow-rgb), 0.34), transparent 70%),
+    radial-gradient(55vw 55vh at 0% 58%, rgba(var(--plum-rgb), 0.07), transparent 70%),
+    radial-gradient(42vw 38vh at 28% 6%, rgba(var(--yellow-rgb), 0.5), transparent 70%),
+    radial-gradient(48vw 42vh at 82% 96%, rgba(var(--yellow-rgb), 0.38), transparent 70%),
+    radial-gradient(34vw 32vh at 58% 62%, rgba(var(--plum-rgb), 0.05), transparent 70%);
+}
+
+/* ---------- Content cards: opaque and readable ---------- */
+.bb-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  box-shadow: var(--shadow-card);
+}
+
+/* ---------- Levels: each sets its opacity, blur and depth ---------- */
+.glass-light, .bb-card.bb-vstat, .bb-filterbar, .bb-search .mantine-Input-input {
+  --g-opacity: var(--glass-opacity-light);
+  --g-blur: var(--glass-blur-light);
+  --g-shadow: var(--glass-shadow-light);
+}
+.glass-medium, .bb-glass, .bb-sidebar.bb-card, .bb-card.bb-glossy {
+  --g-opacity: var(--glass-opacity-medium);
+  --g-blur: var(--glass-blur-medium);
+  --g-shadow: var(--glass-shadow-medium);
+}
+.glass-floating, .mantine-Modal-content, .mantine-Drawer-content, .mantine-Menu-dropdown, .mantine-Popover-dropdown {
+  --g-opacity: var(--glass-opacity-floating);
+  --g-blur: var(--glass-blur-floating);
+  --g-shadow: var(--glass-shadow-floating);
+}
+
+/* ---------- The material ---------- */
+.glass-light, .glass-medium, .glass-floating,
+.bb-glass, .bb-sidebar.bb-card, .bb-card.bb-glossy, .bb-card.bb-vstat,
+.bb-filterbar, .bb-search .mantine-Input-input,
+.mantine-Modal-content, .mantine-Drawer-content, .mantine-Menu-dropdown, .mantine-Popover-dropdown {
+  background-color: rgba(var(--light-rgb), var(--g-opacity));
+  background-image: var(--glass-sheen);
+  -webkit-backdrop-filter: blur(var(--g-blur)) saturate(var(--glass-saturate));
+  backdrop-filter: blur(var(--g-blur)) saturate(var(--glass-saturate));
+  border: 1px solid rgba(255, 255, 255, var(--glass-border-opacity));
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, var(--glass-highlight-opacity)),
+    0 0 0 1px var(--border-hairline),
+    var(--g-shadow);
+}
+
+/* ---------- Clear glass: what is underneath stays visible ---------- */
+.bb-topbar, .bb-mobile-bar {
+  background-color: rgba(var(--light-rgb), var(--glass-opacity-clear));
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0) 45%);
+  -webkit-backdrop-filter: blur(var(--glass-blur-clear)) saturate(160%) brightness(var(--glass-brightness));
+  backdrop-filter: blur(var(--glass-blur-clear)) saturate(160%) brightness(var(--glass-brightness));
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 0 0 1px var(--border-hairline), var(--glass-shadow-light);
+}
+/* Controls are part of the same sheet: a faint tint, a thin edge and a top highlight.
+   They sit on the bar's blur, so they need no filter of their own. */
+.bb-topbar > a, .bb-mobile-bar > a, .bb-topbar .bb-navlink { position: relative; isolation: isolate; }
+.bb-topbar > a::before, .bb-mobile-bar > a::before, .bb-topbar .bb-navlink::before,
+.bb-topbar .mantine-Button-root[data-variant='default'],
+.bb-topbar .mantine-Burger-root, .bb-mobile-bar .mantine-Burger-root {
+  background-color: rgba(var(--light-rgb), var(--glass-control-opacity));
+  background-image: none;
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+.bb-topbar > a::before, .bb-mobile-bar > a::before, .bb-topbar .bb-navlink::before {
+  content: '';
+  position: absolute;
+  inset: -5px -12px;
+  z-index: -1;
+  border-radius: 999px;
+  pointer-events: none;
+  transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
+}
+.bb-topbar .bb-navlink::before { inset: -2px -12px; }
+.bb-mobile-bar > a::before { border-radius: var(--radius-tile); }
+.bb-topbar .mantine-Burger-root, .bb-mobile-bar .mantine-Burger-root { border-radius: 999px; }
+
+/* Dried Plum stays readable over dark photos through an ivory halo, not a solid backing. */
+.bb-topbar > a, .bb-mobile-bar > a, .bb-mobile-bar > a .bb-eyebrow, .bb-topbar .bb-navlink,
+.bb-topbar .mantine-Button-root[data-variant='default'] { color: var(--text-primary); text-shadow: var(--glass-halo); }
+.bb-topbar .mantine-Button-root[data-variant='default'] svg,
+.bb-topbar .mantine-Burger-burger, .bb-mobile-bar .mantine-Burger-burger {
+  filter: drop-shadow(0 0 2px rgb(var(--light-rgb))) drop-shadow(0 0 4px rgb(var(--light-rgb)));
+}
+
+/* States: the same glass, a little brighter. */
+.bb-topbar .bb-navlink.active::before { background-color: rgba(var(--yellow-rgb), 0.28); border-color: rgba(var(--yellow-rgb), 0.85); }
+@media (hover: hover) and (pointer: fine) {
+  .bb-topbar > a:hover::before, .bb-mobile-bar > a:hover::before, .bb-topbar .bb-navlink:hover::before,
+  .bb-topbar .mantine-Button-root[data-variant='default']:hover:not(:disabled),
+  .bb-topbar .mantine-Burger-root:hover, .bb-mobile-bar .mantine-Burger-root:hover {
+    background-color: rgba(var(--light-rgb), 0.24);
+    border-color: rgba(255, 255, 255, 0.6);
+  }
+}
+.bb-topbar > a:active::before, .bb-mobile-bar > a:active::before, .bb-topbar .bb-navlink:active::before,
+.bb-topbar .mantine-Button-root[data-variant='default']:active,
+.bb-topbar .mantine-Burger-root:active, .bb-mobile-bar .mantine-Burger-root:active { background-color: rgba(var(--light-rgb), 0.32); }
+.bb-topbar .mantine-Button-root[data-variant='default']:focus-visible,
+.bb-topbar .mantine-Burger-root:focus-visible, .bb-mobile-bar .mantine-Burger-root:focus-visible {
+  outline: 2px solid var(--brand-primary);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px var(--text-inverse);
+}
+@media (max-width: 520px) {
+  .bb-topbar > a::before { inset: -5px -8px; }
+}
+
+/* Faint Plum tint for secondary panels. */
+.bb-filterbar {
+  background-color: rgba(var(--plum-rgb), 0.05);
+  border-radius: var(--glass-radius);
+}
+
+/* ---------- Shapes ---------- */
+.bb-topbar { position: sticky; top: 12px; z-index: 50; border-radius: 999px; }
+.bb-mobile-bar { position: sticky; top: 8px; z-index: 50; border-radius: var(--glass-radius); }
+.bb-sidebar.bb-card, .bb-card.bb-glossy, .bb-card.bb-vstat { border-radius: var(--glass-radius); }
+.mantine-Modal-content { border-radius: var(--glass-radius-lg); }
+.mantine-Menu-dropdown, .mantine-Popover-dropdown { border-radius: var(--radius-card-sm); }
+.mantine-Drawer-content { border-radius: 0 var(--glass-radius-lg) var(--glass-radius-lg) 0; }
+.mantine-Modal-header, .mantine-Drawer-header { background: transparent; }
+/* A plain tint, not a blur: a full-screen backdrop filter is too expensive. */
+.mantine-Modal-overlay, .mantine-Drawer-overlay { background-color: rgba(var(--plum-rgb), 0.28); }
+.bb-skip { box-shadow: var(--glass-shadow-floating); }
+
+/* ---------- Selected states: gloss plus a Golden Yellow reflection ---------- */
+.bb-sidelink.active {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 55%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 -2px 0 rgba(var(--yellow-rgb), 0.9), 0 6px 14px -8px rgba(var(--plum-rgb), 0.6);
+}
+.bb-sidelink:hover:not(.active) { background-color: rgba(var(--light-rgb), 0.7); }
+.bb-navlink.active { border-bottom-color: var(--brand-primary); box-shadow: 0 3px 0 rgba(var(--yellow-rgb), 0.95); }
+
+/* ---------- Buttons ---------- */
+/* Primary: solid Dried Plum with a reflective top edge, so it never blends into glass. */
+.mantine-Button-root:not([data-variant]), .mantine-Button-root[data-variant='filled'] {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 55%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 8px 18px -10px rgba(var(--plum-rgb), 0.7);
+}
+/* Secondary: translucent. No backdrop filter, because many sit on one page. */
+.mantine-Button-root[data-variant='default'], .mantine-ActionIcon-root[data-variant='default'] {
+  background-color: rgba(var(--light-rgb), 0.68);
+  background-image: var(--glass-sheen);
+  border: 1px solid var(--border-default);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, var(--glass-highlight-opacity)), 0 2px 6px -3px rgba(var(--plum-rgb), 0.2);
+}
+.bb-pill.mantine-Button-root { background-color: rgba(var(--light-rgb), 0.55); }
+.bb-pill.mantine-Button-root[aria-pressed='true'] {
+  background-color: var(--brand-accent);
+  background-image: var(--glass-sheen);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.8), inset 0 -2px 0 rgba(var(--yellow-rgb), 0.95), 0 4px 12px -6px rgba(var(--plum-rgb), 0.45);
+}
+.mantine-Button-root[data-disabled], .mantine-Button-root:disabled { box-shadow: none; background-image: none; }
+/* Keyboard focus stays visible over every glass level. */
+.mantine-Button-root.mantine-Button-root:focus-visible, .mantine-ActionIcon-root.mantine-ActionIcon-root:focus-visible {
+  outline: 2px solid var(--brand-primary);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px var(--text-inverse);
+}
+
+/* ---------- Form fields: translucent, only the search field blurs ---------- */
+.mantine-Input-input { --input-bg: rgba(var(--light-rgb), 0.82); --input-bd: var(--border-default); --input-placeholder-color: var(--text-muted); box-shadow: inset 0 1px 2px rgba(var(--plum-rgb), 0.05); }
+.bb-search .mantine-Input-input { border-color: var(--border-default); }
+.bb-search .mantine-Input-input:focus { border-color: var(--brand-primary); }
+.mantine-SegmentedControl-root { background-color: rgba(var(--plum-rgb), 0.07); box-shadow: inset 0 1px 2px rgba(var(--plum-rgb), 0.08); }
+.mantine-SegmentedControl-indicator { background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0) 55%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26), 0 4px 10px -6px rgba(var(--plum-rgb), 0.6); }
+
+/* ---------- Notifications: glass edge and depth over their status colour ---------- */
+.mantine-Alert-root {
+  border: 1px solid rgba(255, 255, 255, var(--glass-border-opacity));
+  border-radius: var(--glass-radius);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, var(--glass-highlight-opacity)), 0 0 0 1px var(--border-hairline), var(--glass-shadow-light);
+}
+/* Informational alerts use a Golden Yellow tint. */
+.bb-alert-info.mantine-Alert-root { background-color: rgba(var(--yellow-rgb), 0.6); color: var(--text-primary); }
+.bb-alert-info .mantine-Alert-title, .bb-alert-info .mantine-Alert-icon { color: var(--text-primary); }
+
+/* ---------- Interaction: surfaces respond to hover ---------- */
+.bb-card.bb-vstat[data-reveal] { transition: transform var(--glass-duration) var(--ease-out), box-shadow var(--glass-duration) var(--ease-out), opacity var(--dur-slow) var(--ease-out); }
+.bb-topbar, .bb-mobile-bar, .bb-filterbar { transition: background-color var(--glass-duration) var(--ease-out); }
+@media (hover: hover) and (pointer: fine) {
+  .bb-card.bb-vstat[data-in]:hover { transform: translateY(-3px); box-shadow: inset 0 1px 1px rgba(255, 255, 255, var(--glass-highlight-opacity)), 0 0 0 1px var(--border-hairline), var(--glass-shadow-floating); }
+  .mantine-Button-root:hover:not(:disabled):not([data-disabled]) { filter: brightness(1.06); }
+}
+
+/* ---------- Phones and tablets: cheaper blur, and none on large in-flow panels ---------- */
+@media (max-width: 900px) {
+  :root { --glass-blur-light: 8px; --glass-blur-medium: 12px; --glass-blur-floating: 16px; }
+  .bb-card.bb-vstat, .bb-card.bb-glossy, .bb-filterbar, .bb-search .mantine-Input-input {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* ---------- Fallbacks: solid surfaces without blur support or when the user asks for less transparency ---------- */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root { --glass-opacity-clear: 0.92; --glass-opacity-light: 0.96; --glass-opacity-medium: 0.96; --glass-opacity-floating: 0.98; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root { --glass-opacity-clear: 1; --glass-opacity-light: 1; --glass-opacity-medium: 1; --glass-opacity-floating: 1; --glass-control-opacity: 1; }
+  .glass-light, .glass-medium, .glass-floating, .bb-glass, .bb-topbar, .bb-mobile-bar, .bb-sidebar.bb-card, .bb-card.bb-glossy,
+  .bb-card.bb-vstat, .bb-search .mantine-Input-input, .mantine-Modal-content, .mantine-Drawer-content, .mantine-Menu-dropdown, .mantine-Popover-dropdown {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .bb-filterbar { background-color: var(--bg-surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  body::before { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bb-topbar, .bb-mobile-bar, .bb-filterbar { transition: none; }
+  .bb-card.bb-vstat[data-in]:hover { transform: none !important; }
+}
