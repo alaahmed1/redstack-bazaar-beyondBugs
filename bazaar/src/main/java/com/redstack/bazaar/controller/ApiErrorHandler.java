@@ -34,6 +34,7 @@ public class ApiErrorHandler {
         return ResponseEntity.status(status).body(response);
     }
 
+    /** Bean-validation failures (@Valid request bodies) in the shared error shape. */
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ApiErrorResponse> handleValidationError(
             MethodArgumentNotValidException exception,
@@ -43,6 +44,18 @@ public class ApiErrorHandler {
                 .findFirst()
                 .map(error -> error.getDefaultMessage())
                 .orElse("The request is invalid");
+
+        return badRequest(message, request);
+    }
+
+    /** Invalid input such as an unparseable barcode sequence. */
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<ApiErrorResponse> handleIllegalArgument(
+            IllegalArgumentException exception,
+            HttpServletRequest request
+    ) {
+        String message = exception.getMessage() != null
+                ? exception.getMessage() : "Invalid request";
 
         return badRequest(message, request);
     }

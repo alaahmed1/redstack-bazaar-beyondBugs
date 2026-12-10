@@ -6,31 +6,37 @@ import java.util.UUID;
 public class ScanResponse {
 
     private UUID scanId;
-    private UUID productId;
     private List<Integer> boxes;
-    private int total;
+    private int unitsAdded;
+    private int stockNow;
+    private String scannedBy;
 
-    public ScanResponse(UUID scanId, UUID productId,
-                        List<Integer> boxes, int total) {
+    public ScanResponse(UUID scanId, List<Integer> boxes,
+                        int unitsAdded, int stockNow, String scannedBy) {
         this.scanId = scanId;
-        this.productId = productId;
         this.boxes = boxes;
-        this.total = total;
+        this.unitsAdded = unitsAdded;
+        this.stockNow = stockNow;
+        this.scannedBy = scannedBy;
     }
 
     public UUID getScanId() {
         return scanId;
     }
 
-    public UUID getProductId() {
-        return productId;
-    }
-
     public List<Integer> getBoxes() {
         return boxes;
     }
 
-    public int getTotal() {
-        return total;
+    public int getUnitsAdded() {
+        return unitsAdded;
+    }
+
+    public int getStockNow() {
+        return stockNow;
+    }
+
+    public String getScannedBy() {
+        return scannedBy;
     }
 }
