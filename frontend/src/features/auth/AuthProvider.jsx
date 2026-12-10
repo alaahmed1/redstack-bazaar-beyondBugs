@@ -32,7 +32,13 @@ export function AuthProvider({ children }) {
     if (!token) return undefined
     let cancelled = false
     authApi.me(token)
-      .then((me) => { if (!cancelled) { setUser(me); setStatus('authenticated') } })
+      .then((me) => {
+        if (cancelled) return
+        // Anything added while the session was loading went to the guest cart.
+        if (me.role === 'CUSTOMER') adoptGuestCart(me.id)
+        setUser(me)
+        setStatus('authenticated')
+      })
       .catch((e) => {
         if (cancelled) return
         // Only a rejected session is cleared. A network blip or 5xx keeps the token so a refresh can restore it.

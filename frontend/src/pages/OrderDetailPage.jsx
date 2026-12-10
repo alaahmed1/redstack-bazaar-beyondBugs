@@ -6,6 +6,7 @@ import { PageHeader } from '../components/PageHeader'
 import { StatusBadge } from '../components/StatusBadge'
 import { DownloadInvoiceButton } from '../features/invoices/DownloadInvoiceButton'
 import { InvoiceCard } from '../features/invoices/InvoiceCard'
+import { CancelOrder } from '../features/orders/CancelOrder'
 import { OrderTimeline } from '../features/orders/OrderTimeline'
 import { useOrder, useOrderInvoice } from '../features/orders/queries'
 import { formatDate, shortId } from '../utils/format'
@@ -39,10 +40,11 @@ export function OrderDetailPage() {
             <Text fw={500}>Total</Text><Money value={o.grandTotal} size={18} strong />
           </Group>
           {o.invoiceNumber && <div style={{ marginTop: 16 }}><DownloadInvoiceButton invoiceNumber={o.invoiceNumber} variant="default" /></div>}
+          <CancelOrder key={o.orderId} order={o} />
         </div>
         {invoice.isPending ? <LoadingState label="Loading invoice" />
           : invoice.error ? <ErrorState error={invoice.error} onRetry={invoice.refetch} title="Invoice unavailable" />
-          : <InvoiceCard invoice={invoice.data} />}
+          : <InvoiceCard invoice={invoice.data} cancelled={o.status === 'CANCELLED'} />}
       </div>
     </>
   )

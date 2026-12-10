@@ -7,6 +7,7 @@ import com.redstack.bazaar.service.OrderStatusService;
 import jakarta.validation.Valid;
 
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
@@ -28,5 +29,12 @@ public class OrderStatusController {
             @Valid @RequestBody OrderStatusRequest request) {
 
         return orderStatusService.updateStatus(id, request.status());
+    }
+
+    /** Cancel the authenticated customer's own order before it ships. */
+    @PostMapping("/{id}/cancel")
+    @PreAuthorize("hasRole('CUSTOMER')")
+    public OrderResponse cancelOwnOrder(@PathVariable UUID id, Authentication authentication) {
+        return orderStatusService.cancelOwnOrder(id, authentication.getName());
     }
 }

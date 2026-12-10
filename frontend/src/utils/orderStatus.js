@@ -25,4 +25,7 @@ export const NEXT_STATUSES = {
   CANCELLED: [],
 }
 
+// A customer may cancel their own order until it ships (same rule as the server).
+export const canCustomerCancel = (status) => NEXT_STATUSES[status]?.includes('CANCELLED') ?? false
+
 export const TIMELINE = ['PLACED', 'PAID', 'SHIPPED', 'DELIVERED']
