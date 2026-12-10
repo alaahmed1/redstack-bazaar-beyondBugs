@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -88,6 +89,41 @@ public class ScanService {
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Scan not found"));
         return toHistory(record);
+    }
+
+    /**
+     * Admin correction (#23): reset a scan's recorded unit count. The difference
+     * from the original count is applied to the product's stock via
+     * {@link ProductService#adjustStock}, so inventory reflects the correction; a
+     * correction equal to the original leaves stock untouched. 404 if unknown.
+     */
+    @Transactional
+    public ScanHistoryResponse correctScan(UUID scanId, int correctedUnits) {
+        ScanRecord record = scanRecordRepository.findById(scanId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Scan not found"));
+
+        List<Integer> boxes = (record.getOutput() != null) ? record.getOutput() : List.of();
+        int originalUnits = boxes.stream().mapToInt(Integer::intValue).sum();
+        int delta = correctedUnits - originalUnits;
+
+        if (delta != 0 && record.getProduct() != null) {
+            productService.adjustStock(record.getProduct().getId(), delta);
+        }
+
+        // Mutable list: Hibernate manages the @ElementCollection and cannot
+        // reconcile an immutable List.of(...) on flush.
+        record.setOutput(new ArrayList<>(List.of(correctedUnits)));
+        return toHistory(scanRecordRepository.save(record));
+    }
+
+    /**
+     * Admin clear (#23): delete the whole scan history. Audit-log operation only
+     * — product stock is deliberately left unchanged.
+     */
+    @Transactional
+    public void clearScans() {
+        scanRecordRepository.deleteAll();
     }
 
     private ScanHistoryResponse toHistory(ScanRecord record) {

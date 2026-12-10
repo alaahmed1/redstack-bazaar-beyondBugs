@@ -1,5 +1,6 @@
 package com.redstack.bazaar.controller;
 
+import com.redstack.bazaar.dto.ScanCorrectionRequest;
 import com.redstack.bazaar.dto.ScanHistoryResponse;
 import com.redstack.bazaar.dto.ScanRequest;
 import com.redstack.bazaar.dto.ScanResponse;
@@ -62,5 +63,22 @@ public class ScanController {
     @PreAuthorize("hasAnyRole('STAFF','ADMIN')")
     public ScanHistoryResponse getScan(@PathVariable UUID id) {
         return scanService.getScan(id);
+    }
+
+    /** Admin-only: correct a scan's unit count; stock is adjusted by the difference. */
+    @PatchMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ScanHistoryResponse correctScan(
+            @PathVariable UUID id,
+            @Valid @RequestBody ScanCorrectionRequest request) {
+        return scanService.correctScan(id, request.getCorrectedUnits());
+    }
+
+    /** Admin-only: clear the scan history (audit log). Product stock is unchanged. */
+    @DeleteMapping
+    @PreAuthorize("hasRole('ADMIN')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void clearScans() {
+        scanService.clearScans();
     }
 }

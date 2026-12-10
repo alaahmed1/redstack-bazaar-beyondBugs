@@ -23,7 +23,9 @@ import java.util.Base64;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -259,6 +261,86 @@ class ScannerApiTest {
 
         mockMvc.perform(get(SCANS + "/" + UUID.randomUUID())
                         .header(HttpHeaders.AUTHORIZATION, basic(email, "secret123")))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+    }
+
+    // --- admin corrections (PATCH) and clearing (DELETE) ---
+
+    @Test
+    void adminCanCorrectScanAndStockFollowsTheDelta() throws Exception {
+        String staff = createUser("secret123", Role.STAFF);
+        String admin = createUser("secret123", Role.ADMIN);
+        UUID productId = createProduct(5);
+
+        // Staff receipt adds 8 (abbcc -> [2,6]): stock 5 -> 13.
+        String scanId = postScanAndGetId(staff, productId, "abbcc");
+
+        // Admin corrects the count to 3: delta -5, so stock 13 -> 8.
+        mockMvc.perform(patch(SCANS + "/" + scanId)
+                        .header(HttpHeaders.AUTHORIZATION, basic(admin, "secret123"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"correctedUnits\":3}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.scanId").value(scanId))
+                .andExpect(jsonPath("$.unitsAdded").value(3))
+                .andExpect(jsonPath("$.boxes.length()").value(1))
+                .andExpect(jsonPath("$.boxes[0]").value(3));
+
+        assertThat(productRepository.findById(productId).orElseThrow().getStock())
+                .isEqualTo(8);
+    }
+
+    @Test
+    void adminCanClearScanHistoryWithoutTouchingStock() throws Exception {
+        String staff = createUser("secret123", Role.STAFF);
+        String admin = createUser("secret123", Role.ADMIN);
+        UUID productId = createProduct(5);
+        postScanAndGetId(staff, productId, "abbcc"); // stock 5 -> 13
+
+        mockMvc.perform(delete(SCANS)
+                        .header(HttpHeaders.AUTHORIZATION, basic(admin, "secret123")))
+                .andExpect(status().isNoContent());
+
+        // History is empty, but the stock the scan added stays.
+        mockMvc.perform(get(SCANS)
+                        .header(HttpHeaders.AUTHORIZATION, basic(admin, "secret123")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+        assertThat(productRepository.findById(productId).orElseThrow().getStock())
+                .isEqualTo(13);
+    }
+
+    @Test
+    void staffCannotCorrectScanReturns403() throws Exception {
+        String staff = createUser("secret123", Role.STAFF);
+
+        mockMvc.perform(patch(SCANS + "/" + UUID.randomUUID())
+                        .header(HttpHeaders.AUTHORIZATION, basic(staff, "secret123"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"correctedUnits\":1}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @Test
+    void staffCannotClearScansReturns403() throws Exception {
+        String staff = createUser("secret123", Role.STAFF);
+
+        mockMvc.perform(delete(SCANS)
+                        .header(HttpHeaders.AUTHORIZATION, basic(staff, "secret123")))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @Test
+    void correctingUnknownScanReturns404() throws Exception {
+        String admin = createUser("secret123", Role.ADMIN);
+
+        mockMvc.perform(patch(SCANS + "/" + UUID.randomUUID())
+                        .header(HttpHeaders.AUTHORIZATION, basic(admin, "secret123"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"correctedUnits\":1}"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("NOT_FOUND"));
     }
