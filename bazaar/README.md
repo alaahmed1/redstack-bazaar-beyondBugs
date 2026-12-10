@@ -41,8 +41,35 @@ If you already have a `.env`, open that file directly so you keep your existing 
 | `ORACLE_ADMIN_PASSWORD` | A separate local password for Oracle’s administrator account. Compose requires this for initialization. |
 | `ADMIN_EMAIL` | The email for the first BeyondBugs admin account. This is used by the application’s account setup. |
 | `ADMIN_PASSWORD` | The initial BeyondBugs admin password. The application’s account setup stores its BCrypt hash in Oracle. |
+| `DEMO_DATA_ENABLED` | Set to `true` to seed the local demo marketplace on startup. Leave it `false` for normal runs. |
+| `DEMO_STAFF_PASSWORD` | Password for the fixed demo STAFF fixture. Required when demo data is enabled. |
+| `DEMO_CUSTOMER_PASSWORD` | Password for the fixed demo CUSTOMER fixture. Required when demo data is enabled. |
+| `DEMO_VENDOR_PASSWORD` | Shared password for the three demo vendor fixtures. Required when demo data is enabled. |
 
 `ADMIN_EMAIL` and `ADMIN_PASSWORD` can stay commented out while you’re only setting up the database and starter app. The account feature uses them when it seeds the first admin. These values are separate from the Oracle database credentials.
+
+### Optional demo marketplace
+
+Set `DEMO_DATA_ENABLED=true` and fill in the three demo passwords to let the startup seeder build a ready-to-use local marketplace. The admin credentials above are also required.
+
+| Fixture | E-mail | Initial state |
+|---|---|---|
+| Admin | `ADMIN_EMAIL` from `.env` | `ADMIN` |
+| Staff | `demo.staff@bazaar.test` | `STAFF` |
+| Customer | `demo.customer@bazaar.test` | `CUSTOMER` with four orders |
+| Approved vendor | `demo.vendor.approved@bazaar.test` | `VENDOR`, `APPROVED` |
+| Pending vendor | `demo.vendor.pending@bazaar.test` | `VENDOR`, `PENDING` |
+| Blocked vendor | `demo.vendor.blocked@bazaar.test` | `VENDOR`, `BLOCKED` |
+
+The approved vendor owns 20 products: five in each category, with two below the low-stock threshold. Four representative orders cover `PLACED`, `PAID`, `SHIPPED`, and `DELIVERED`, and each has an invoice numbered `DEMO-INV-0001` through `DEMO-INV-0004`.
+
+The scanner fixture uses the sequence `bbc` on **Demo Wireless Earbuds**. `b` means two readings and the readings `b` and `c` add 2 + 3, so it decodes to one box of five units. The seeder records that scan for the STAFF fixture, and the seeded stock for the product includes the five scanned units. This is the fixture contract for the scanner tests in issue #6.
+
+Fixtures are matched by e-mail and product name. A restart finds the existing rows and does not duplicate them, and role or vendor-status changes made through the API are not reset. To rebuild from scratch, stop the app and remove the Oracle Docker volume before starting again:
+
+```powershell
+docker compose --env-file .\bazaar\.env down -v
+```
 
 Commit `.env.example` with placeholders. Keep your real `.env` local. Verify the ignore rule from the repo root:
 
