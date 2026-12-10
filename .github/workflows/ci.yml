@@ -85,8 +85,14 @@ jobs:
           set -euo pipefail
           docker cp docs/oracle-price-migration "$ORACLE":/tmp/migration
           run() { docker exec "$ORACLE" sqlplus -L -S "$1" "@/tmp/migration/$2" < /dev/null; }
-          run "$APP" ci/seed.sql
-          docker exec "$ORACLE" sqlplus -L -S "/ as sysdba" @/tmp/migration/precheck_dependencies.sql < /dev/null
-          run "$APP" migrate_product_price.sql
-          run "$APP" ci/verify.sql
-          run "$APP" ci/rollback.sql
+          {
+            run "$APP" ci/seed.sql
+            run "/ as sysdba" precheck_dependencies.sql
+            run "$APP" migrate_product_price.sql
+            run "$APP" ci/verify.sql
+            run "$APP" ci/rollback.sql
+          } 2>&1 | tee rehearsal.log
+          # sqlplus can exit 0 without running a script, so require each result.
+          for result in 'PRECHECK PASSED' 'MIGRATION COMPLETE' 'MIGRATED VALUES VERIFIED' 'ROLLBACK VERIFIED'; do
+            grep -q "$result" rehearsal.log || { echo "missing: $result"; exit 1; }
+          done
