@@ -26,6 +26,12 @@ public class AdminUserController {
         this.adminUserService = adminUserService;
     }
 
+    @org.springframework.web.bind.annotation.GetMapping("/users")
+    @PreAuthorize("hasRole('ADMIN')")
+    public java.util.List<AdminUserResponse> listUsers() {
+        return adminUserService.listUsers();
+    }
+
     @PatchMapping("/users/{id}/role")
     @PreAuthorize("hasRole('ADMIN')")
     public AdminUserResponse updateUserRole(

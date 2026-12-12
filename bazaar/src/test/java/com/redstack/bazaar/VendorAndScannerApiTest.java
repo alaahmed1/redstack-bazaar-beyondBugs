@@ -193,17 +193,42 @@ class VendorAndScannerApiTest {
     // ---- scanner permissions
 
     @Test
-    void decodeNeedsStaffOrAdmin() throws Exception {
+    void decodeIsPublic() throws Exception {
         mockMvc.perform(get("/api/scanner/decode").param("input", "bbc"))
-                .andExpect(status().isUnauthorized());
-        for (Role role : new Role[]{Role.CUSTOMER, Role.VENDOR}) {
-            mockMvc.perform(as(createUser(role), get("/api/scanner/decode").param("input", "bbc")))
-                    .andExpect(status().isForbidden());
-        }
-        for (Role role : new Role[]{Role.STAFF, Role.ADMIN}) {
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0]").value(5));
+        for (Role role : new Role[]{Role.CUSTOMER, Role.VENDOR, Role.STAFF, Role.ADMIN}) {
             mockMvc.perform(as(createUser(role), get("/api/scanner/decode").param("input", "bbc")))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$[0]").value(5));
+        }
+    }
+
+    @Test
+    void missingDecodeInputReturnsCleanErrorJson() throws Exception {
+        mockMvc.perform(get("/api/scanner/decode"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value("Query parameter 'input' is required"));
+    }
+
+    @Test
+    void decodeRejectsInputEndingInZ() throws Exception {
+        for (String input : new String[]{"az", "dz"}) {
+            mockMvc.perform(get("/api/scanner/decode").param("input", input))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.message").value("Incomplete encoded number"));
+        }
+    }
+
+    @Test
+    void onlyAdminCanListUsers() throws Exception {
+        mockMvc.perform(as(createUser(Role.ADMIN), get("/api/admin/users")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].email").exists());
+        for (Role role : new Role[]{Role.CUSTOMER, Role.VENDOR, Role.STAFF}) {
+            mockMvc.perform(as(createUser(role), get("/api/admin/users")))
+                    .andExpect(status().isForbidden());
         }
     }
 

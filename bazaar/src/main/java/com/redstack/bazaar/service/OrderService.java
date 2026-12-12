@@ -123,6 +123,15 @@ public class OrderService {
                 .toList();
     }
 
+    /** Every order in the system, newest first (admin view). */
+    @Transactional(readOnly = true)
+    public List<OrderResponse> getAllOrders() {
+        return orderRepository.findAllByOrderByCreatedAtDesc()
+                .stream()
+                .map(this::toResponseWithInvoice)
+                .toList();
+    }
+
     @Transactional(readOnly = true)
     public OrderResponse getOrder(UUID orderId, String requesterEmail, boolean isAdmin) {
         CustomerOrder order = orderRepository.findById(orderId)

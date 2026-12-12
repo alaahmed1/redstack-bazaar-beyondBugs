@@ -27,6 +27,8 @@ export const ordersApi = {
   get: (id) => api.get(`/orders/${id}`).then(data),
   invoice: (id) => api.get(`/orders/${id}/invoice`).then(data),
   updateStatus: (id, status) => api.patch(`/orders/${id}/status`, { status }).then(data),
+  // The customer's own order, before it ships.
+  cancel: (id) => api.post(`/orders/${id}/cancel`).then(data),
 }
 
 export const invoicesApi = {

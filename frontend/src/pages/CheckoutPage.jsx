@@ -8,27 +8,18 @@ import { CheckoutSteps } from '../components/CheckoutSteps'
 import { EmptyState } from '../components/States'
 import { Money } from '../components/Money'
 import { PageHeader } from '../components/PageHeader'
-import { ProductTile } from '../components/ProductTile'
+import { CartLineItem } from '../features/cart/CartLineItem'
+import { OrderTotals } from '../features/cart/OrderTotals'
+import { lineSubtotal } from '../features/cart/pricing'
 import { useCart } from '../features/cart/useCart'
+import { useCartAvailability } from '../features/cart/useCartAvailability'
 
 const STEP_REVIEW = 0
 const STEP_PAYMENT = 1
 
-function CartLine({ line }) {
-  return (
-    <div className="bb-line">
-      <div className="bb-line__thumb"><ProductTile category={line.category} height={56} label={line.name} /></div>
-      <div className="bb-line__main">
-        <Text size="sm" fw={500} lineClamp={2}>{line.name}</Text>
-        <Text size="xs" c="dimmed">Quantity {line.quantity}</Text>
-      </div>
-      <Money value={Number(line.price) * line.quantity} size={15} strong />
-    </div>
-  )
-}
-
 export function CheckoutPage() {
-  const { lines, subtotal, clear } = useCart()
+  const { lines, totals, clear } = useCart()
+  const { isUnavailable, hasIssues } = useCartAvailability()
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const [step, setStep] = useState(STEP_REVIEW)
@@ -77,10 +68,15 @@ export function CheckoutPage() {
             {step === STEP_REVIEW ? (
               <>
                 <Text className="bb-heading" mb="xs" tabIndex={-1} ref={headingRef} component="h2" style={{ margin: 0 }}>Review items</Text>
-                {lines.map((l) => <CartLine key={l.productId} line={l} />)}
+                {lines.map((l) => (
+                  <div key={l.productId} className="bb-line" style={{ display: 'block' }}>
+                    <CartLineItem line={l} unavailable={isUnavailable(l.productId)} />
+                  </div>
+                ))}
+                {hasIssues && <Text size="sm" c="red" mt="sm">Fix or remove the marked items to continue.</Text>}
                 <Group justify="space-between" mt="md">
                   <Button component={Link} to="/cart" variant="default" leftSection={<IconArrowLeft size={16} />}>Edit cart</Button>
-                  <Button rightSection={<IconArrowRight size={16} />} onClick={() => setStep(STEP_PAYMENT)}>Continue to payment</Button>
+                  <Button rightSection={<IconArrowRight size={16} />} disabled={hasIssues} onClick={() => setStep(STEP_PAYMENT)}>Continue to payment</Button>
                 </Group>
               </>
             ) : (
@@ -90,6 +86,7 @@ export function CheckoutPage() {
                   This store does not take payment online. Placing the order reserves your stock and creates an invoice.
                   No card or delivery details are collected, and nothing is charged.
                 </Alert>
+                {hasIssues && <Text size="sm" c="red" mt="sm">An item is no longer available in this quantity. Go back to fix your order.</Text>}
                 {placeOrder.error && (
                   <Alert mt="md" color="red" radius="lg" icon={<IconAlertCircle size={16} />} role="alert" title="Order not placed">
                     {placeOrder.error.message}{placeOrder.error.code === 'NETWORK' && ' Check My orders before trying again: the order may already have been placed.'}
@@ -97,7 +94,7 @@ export function CheckoutPage() {
                 )}
                 <Group justify="space-between" mt="lg">
                   <Button variant="default" leftSection={<IconArrowLeft size={16} />} disabled={placeOrder.isPending} onClick={() => setStep(STEP_REVIEW)}>Back</Button>
-                  <Button loading={placeOrder.isPending} onClick={() => placeOrder.mutate()}>Place order</Button>
+                  <Button loading={placeOrder.isPending} disabled={hasIssues} onClick={() => placeOrder.mutate()}>Place order</Button>
                 </Group>
               </>
             )}
@@ -108,14 +105,12 @@ export function CheckoutPage() {
           {lines.map((l) => (
             <Group key={l.productId} justify="space-between" py={6} wrap="nowrap" align="flex-start">
               <Text size="sm" style={{ minWidth: 0 }}>{l.name} <Text span c="dimmed">x {l.quantity}</Text></Text>
-              <Money value={Number(l.price) * l.quantity} size={14} />
+              <Money value={lineSubtotal(l)} size={14} />
             </Group>
           ))}
-          <Group justify="space-between" mt="sm" pt="sm" style={{ borderTop: '1px solid var(--border-default)' }}>
-            <Text size="sm" fw={500}>Items subtotal</Text>
-            <Money value={subtotal} size={18} strong />
-          </Group>
-          <Text size="xs" c="dimmed" mt="xs">Fees and VAT are added by the server. The final total appears on your invoice.</Text>
+          <div style={{ borderTop: '1px solid var(--border-default)', marginTop: 8, paddingTop: 8 }}>
+            <OrderTotals totals={totals} />
+          </div>
         </aside>
       </div>
     </>
