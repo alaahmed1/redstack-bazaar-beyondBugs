@@ -32,7 +32,7 @@ public class OrderController {
     /** Place an order for the authenticated customer. */
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasRole('CUSTOMER')")
+    @PreAuthorize("hasAnyRole('CUSTOMER','ADMIN')")
     public OrderResponse checkout(@Valid @RequestBody OrderRequest request,
                                   Authentication authentication) {
         return orderService.checkout(authentication.getName(), request);
@@ -40,7 +40,7 @@ public class OrderController {
 
     /** List the authenticated customer's own orders. */
     @GetMapping
-    @PreAuthorize("hasRole('CUSTOMER')")
+    @PreAuthorize("hasAnyRole('CUSTOMER','ADMIN')")
     public List<OrderResponse> myOrders(Authentication authentication) {
         return orderService.getMyOrders(authentication.getName());
     }

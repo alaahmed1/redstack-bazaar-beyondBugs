@@ -60,6 +60,23 @@ public class ApiErrorHandler {
         return badRequest(message, request);
     }
 
+    /** Missing or mistyped query parameter, e.g. GET /api/scanner/decode without ?input=. */
+    @ExceptionHandler({
+            org.springframework.web.bind.MissingServletRequestParameterException.class,
+            org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class
+    })
+    public ResponseEntity<ApiErrorResponse> handleBadParameter(
+            Exception exception,
+            HttpServletRequest request
+    ) {
+        String message = exception instanceof
+                org.springframework.web.bind.MissingServletRequestParameterException missing
+                ? "Query parameter '" + missing.getParameterName() + "' is required"
+                : "Invalid value for query parameter '"
+                + ((org.springframework.web.method.annotation.MethodArgumentTypeMismatchException) exception).getName() + "'";
+        return badRequest(message, request);
+    }
+
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ApiErrorResponse> handleUnreadableBody(
             HttpMessageNotReadableException exception,

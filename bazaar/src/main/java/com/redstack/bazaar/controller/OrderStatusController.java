@@ -33,7 +33,7 @@ public class OrderStatusController {
 
     /** Cancel the authenticated customer's own order before it ships. */
     @PostMapping("/{id}/cancel")
-    @PreAuthorize("hasRole('CUSTOMER')")
+    @PreAuthorize("hasAnyRole('CUSTOMER','ADMIN')")
     public OrderResponse cancelOwnOrder(@PathVariable UUID id, Authentication authentication) {
         return orderStatusService.cancelOwnOrder(id, authentication.getName());
     }
