@@ -177,6 +177,33 @@ class OrderCancellationApiTest {
     }
 
     @Test
+    void staffAndAdminCanFetchAnyOrderButOtherCustomerCannot() throws Exception {
+        Product product = createProduct(5, null);
+        OrderResponse order = placeOrder(createUser(Role.CUSTOMER), line(product, 1));
+
+        for (Role role : new Role[]{Role.STAFF, Role.ADMIN}) {
+            mockMvc.perform(as(createUser(role), get("/api/orders/{id}", order.orderId())))
+                    .andExpect(status().isOk());
+        }
+        mockMvc.perform(as(createUser(Role.CUSTOMER), get("/api/orders/{id}", order.orderId())))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void onlyAdminCanListAllOrders() throws Exception {
+        Product product = createProduct(5, null);
+        placeOrder(createUser(Role.CUSTOMER), line(product, 1));
+
+        mockMvc.perform(as(createUser(Role.ADMIN), get("/api/admin/orders")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(org.hamcrest.Matchers.greaterThanOrEqualTo(1)));
+        for (Role role : new Role[]{Role.CUSTOMER, Role.STAFF, Role.VENDOR}) {
+            mockMvc.perform(as(createUser(role), get("/api/admin/orders")))
+                    .andExpect(status().isForbidden());
+        }
+    }
+
+    @Test
     void anotherCustomerCannotCancel() throws Exception {
         Product product = createProduct(5, null);
         OrderResponse order = placeOrder(createUser(Role.CUSTOMER), line(product, 2));

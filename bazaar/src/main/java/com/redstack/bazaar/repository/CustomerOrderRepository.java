@@ -16,6 +16,9 @@ public interface CustomerOrderRepository extends JpaRepository<CustomerOrder, UU
     /** All orders placed by a given customer, newest first. */
     List<CustomerOrder> findByCustomerEmailOrderByCreatedAtDesc(String customerEmail);
 
+    /** Every order, newest first. */
+    List<CustomerOrder> findAllByOrderByCreatedAtDesc();
+
     boolean existsByCustomerEmail(String customerEmail);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

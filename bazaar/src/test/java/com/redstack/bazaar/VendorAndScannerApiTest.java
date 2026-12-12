@@ -193,14 +193,11 @@ class VendorAndScannerApiTest {
     // ---- scanner permissions
 
     @Test
-    void decodeNeedsStaffOrAdmin() throws Exception {
+    void decodeIsPublic() throws Exception {
         mockMvc.perform(get("/api/scanner/decode").param("input", "bbc"))
-                .andExpect(status().isUnauthorized());
-        for (Role role : new Role[]{Role.CUSTOMER, Role.VENDOR}) {
-            mockMvc.perform(as(createUser(role), get("/api/scanner/decode").param("input", "bbc")))
-                    .andExpect(status().isForbidden());
-        }
-        for (Role role : new Role[]{Role.STAFF, Role.ADMIN}) {
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0]").value(5));
+        for (Role role : new Role[]{Role.CUSTOMER, Role.VENDOR, Role.STAFF, Role.ADMIN}) {
             mockMvc.perform(as(createUser(role), get("/api/scanner/decode").param("input", "bbc")))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$[0]").value(5));
