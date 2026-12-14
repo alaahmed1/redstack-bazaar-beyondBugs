@@ -24,6 +24,7 @@ const NAV = {
     { to: '/admin', label: 'Dashboard', end: true },
     { to: '/admin/reports', label: 'Reports' },
     { to: '/admin/vendors', label: 'Vendors' },
+    { to: '/admin/users', label: 'Users' },
     { to: '/admin/products', label: 'Products' },
     { to: '/admin/orders', label: 'Orders' },
     { to: '/admin/scanner', label: 'Scanner' },

@@ -12,6 +12,7 @@ import { useAuth } from '../features/auth/useAuth'
 import { useProduct } from '../features/products/queries'
 import { extractProductId, SCANNER_ELEMENT_ID, useScanner } from '../features/scanner/useScanner'
 import { CATEGORY_LABELS } from '../utils/categories'
+import { ScanHistory } from '../features/scanner/ScanHistory'
 
 function StockIntake({ productId }) {
   const queryClient = useQueryClient()
@@ -21,7 +22,7 @@ function StockIntake({ productId }) {
     onSuccess: () => {
       // Cleared so that pressing Enter again does not add the same receipt twice.
       setSequence('')
-      for (const key of ['product', 'products', 'reports']) {
+      for (const key of ['product', 'products', 'reports', 'scans']) {
         queryClient.invalidateQueries({ queryKey: [key] })
       }
     },
@@ -110,6 +111,7 @@ export function ScannerPage() {
             : <Text size="sm" c="dimmed">Scan or enter a product ID to see its stock and price, then add a delivery to it.</Text>}
         </div>
       </div>
+      {user.role === 'ADMIN' && <ScanHistory />}
     </>
   )
 }

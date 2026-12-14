@@ -41,9 +41,16 @@ export const invoicesApi = {
 export const scansApi = {
   // Decodes a delivery receipt and adds the units to the product's stock.
   create: (productId, sequence) => api.post('/inventory/scans', { productId, sequence }).then(data),
+  list: () => api.get('/inventory/scans').then(data),
+  get: (id) => api.get(`/inventory/scans/${id}`).then(data),
+  // Admin only: stock moves by the difference from the recorded count.
+  correct: (id, correctedUnits) => api.patch(`/inventory/scans/${id}`, { correctedUnits }).then(data),
+  // Admin only: deletes the whole history and leaves stock as it is.
+  clear: () => api.delete('/inventory/scans').then(data),
 }
 
 export const adminApi = {
+  setUserRole: (userId, role) => api.patch(`/admin/users/${userId}/role`, { role }).then(data),
   vendors: () => api.get('/admin/vendors').then(data),
   // `vendorId` is the vendor profile ID; status is APPROVED or BLOCKED.
   setVendorStatus: (vendorId, status) => api.patch(`/admin/vendors/${vendorId}/status`, { status }).then(data),
