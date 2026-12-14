@@ -49,6 +49,7 @@ public class SecurityConfig {
                         // Must come before the public "/api/products/*" rule.
                         .requestMatchers(HttpMethod.GET, "/api/products/mine").hasRole("VENDOR")
                         .requestMatchers(HttpMethod.GET,
+                                "/api/scanner/decode",
                                 "/api/products",
                                 "/api/products/*",
                                 "/docs",

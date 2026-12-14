@@ -455,10 +455,19 @@ await step('a customer gets "No access" on staff, vendor and admin pages', async
     await page.waitForURL(/\/no-access$/)
   }
 })
+await step('the barcode decoder is public', async () => {
+  const visitor = await newPage()
+  try {
+    await go(visitor, '/')
+    await visitor.getByRole('link', { name: 'Barcode decoder' }).click()
+    await visitor.getByRole('textbox', { name: 'Barcode sequence' }).fill('abbcc')
+    await visitor.getByRole('button', { name: 'Decode' }).click()
+    await visitor.getByRole('status').filter({ hasText: '[2, 6]' }).waitFor()
+  } finally {
+    await done(visitor)
+  }
+})
 await step('the API refuses what the pages hide', async () => {
-  assert.equal((await api('GET', '/scanner/decode?input=bbc')).status, 401)
-  assert.equal((await api('GET', '/scanner/decode?input=bbc', { as: customerAuth })).status, 403)
-  assert.equal((await api('GET', '/scanner/decode?input=bbc', { as: staffAuth })).status, 200)
   assert.equal((await api('GET', '/admin/vendors', { as: vendorAuth })).status, 403)
   assert.equal((await api('GET', '/products/mine', { as: customerAuth })).status, 403)
 })

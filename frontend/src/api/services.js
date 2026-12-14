@@ -37,6 +37,7 @@ export const invoicesApi = {
 }
 
 export const scansApi = {
+  decode: (input) => api.get('/scanner/decode', { params: { input } }).then(data),
   // Decodes a delivery receipt and adds the units to the product's stock.
   create: (productId, sequence) => api.post('/inventory/scans', { productId, sequence }).then(data),
 }
