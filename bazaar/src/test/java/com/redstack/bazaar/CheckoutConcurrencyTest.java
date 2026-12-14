@@ -10,6 +10,7 @@ import com.redstack.bazaar.repository.CustomerOrderRepository;
 import com.redstack.bazaar.repository.InvoiceRepository;
 import com.redstack.bazaar.repository.ProductRepository;
 import com.redstack.bazaar.service.OrderService;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -73,6 +74,22 @@ class CheckoutConcurrencyTest {
     private InvoiceRepository invoiceRepository;
     @Autowired
     private PlatformTransactionManager txManager;
+
+    /**
+     * Invoice numbers restart on a fresh in-memory database, so files left by an
+     * earlier run would collide with this run's numbers. Start from an empty folder.
+     */
+    @BeforeEach
+    void clearInvoiceDir() throws IOException {
+        if (!Files.isDirectory(INVOICE_DIR)) {
+            return;
+        }
+        try (Stream<Path> files = Files.list(INVOICE_DIR)) {
+            for (Path file : files.filter(Files::isRegularFile).toList()) {
+                Files.delete(file);
+            }
+        }
+    }
 
     @Test
     void onlyOneCheckoutWinsTheLastUnit() throws Exception {

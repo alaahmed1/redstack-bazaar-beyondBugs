@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Comparator;
+import java.util.Locale;
 import java.util.UUID;
 
 @Service
@@ -69,17 +70,67 @@ public class OrderStatusService {
                             + currentStatus + " -> " + targetStatus);
         }
 
-        // Restore stock when cancelling, in the same product-id order checkout
-        // uses, so concurrent transactions cannot deadlock on product rows.
         if (targetStatus == OrderStatus.CANCELLED) {
-            order.getItems().stream()
-                    .sorted(Comparator.comparing(OrderItem::getProductId))
-                    .forEach(item -> productService.adjustStock(
-                            item.getProductId(),
-                            item.getQuantity()));
+            restoreStock(order);
         }
 
-        order.setStatus(targetStatus);
+        return saveWithStatus(orderId, order, targetStatus);
+    }
+
+    /**
+     * Cancel a customer's own order while it has not shipped, returning every
+     * line to stock. The whole order is cancelled; the invoice is left untouched
+     * as the historical record.
+     *
+     * <p>The order row is locked before its owner and status are checked, so of
+     * two simultaneous cancellations only the first restores stock.</p>
+     *
+     * @throws ResponseStatusException 404 if the order does not exist,
+     *                                 403 if it belongs to someone else,
+     *                                 409 if it can no longer be cancelled or
+     *                                 stock changed concurrently
+     */
+    @Transactional
+    public OrderResponse cancelOwnOrder(UUID orderId, String customerEmail) {
+
+        CustomerOrder order = orderRepository.findByIdForUpdate(orderId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Order not found"));
+
+        if (!order.getCustomerEmail().equalsIgnoreCase(customerEmail)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Not your order");
+        }
+
+        OrderStatus currentStatus = order.getStatus();
+
+        if (currentStatus != OrderStatus.PLACED && currentStatus != OrderStatus.PAID) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    currentStatus == OrderStatus.CANCELLED
+                            ? "This order is already cancelled"
+                            : "This order can no longer be cancelled because it is "
+                                    + currentStatus.name().toLowerCase(Locale.ROOT));
+        }
+
+        restoreStock(order);
+
+        return saveWithStatus(orderId, order, OrderStatus.CANCELLED);
+    }
+
+    /**
+     * Return every line to stock, in the same product-id order checkout uses, so
+     * concurrent transactions cannot deadlock on product rows.
+     */
+    private void restoreStock(CustomerOrder order) {
+        order.getItems().stream()
+                .sorted(Comparator.comparing(OrderItem::getProductId))
+                .forEach(item -> productService.adjustStock(
+                        item.getProductId(),
+                        item.getQuantity()));
+    }
+
+    private OrderResponse saveWithStatus(UUID orderId, CustomerOrder order, OrderStatus status) {
+        order.setStatus(status);
 
         CustomerOrder savedOrder = orderRepository.save(order);
 

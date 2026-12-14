@@ -27,6 +27,7 @@ Handled errors use `{status, code, message, path}`, including invalid scan seque
 | GET `/api/orders/{id}` | owner or ADMIN | | Order | yes |
 | GET `/api/orders/{id}/invoice` | owner or ADMIN | | Invoice | yes |
 | PATCH `/api/orders/{id}/status` | STAFF, ADMIN | `{status}` | Order | yes |
+| POST `/api/orders/{id}/cancel` | CUSTOMER (owner) | Cancels the whole order while PLACED or PAID and returns its items to stock; the invoice is unchanged. 403 not your order, 404 unknown order, 409 already cancelled, shipped or delivered, or stock changed concurrently (retry) | Order | yes |
 | GET `/api/invoices/{number}` | owner or ADMIN | | Invoice | no screen calls it |
 | GET `/api/invoices/{number}/file` | owner or ADMIN | | `text/plain` download; 404 if the file is not available | yes |
 | GET `/api/admin/reports/top-products` | ADMIN | | `{productId,productName,quantitySold}[]` | yes |
@@ -60,7 +61,7 @@ Status transitions: PLACED to PAID or CANCELLED; PAID to SHIPPED or CANCELLED; S
 | List users | `GET /api/admin/users` | role management |
 | List orders for staff and admin, and staff read of one order | `GET /api/admin/orders`, widen `GET /api/orders/{id}` | order queue |
 
-Not provided at all: customer cancel, payment, delivery address, server-side cart, wishlist, profile, product images, barcode field, report date filters.
+Not provided at all: partial (single item) cancellation, payment, delivery address, server-side cart, wishlist, profile, product images, barcode field, report date filters.
 
 ## Other notes
 - Invoice download is a `.txt` file and only works if the file still exists on the server.

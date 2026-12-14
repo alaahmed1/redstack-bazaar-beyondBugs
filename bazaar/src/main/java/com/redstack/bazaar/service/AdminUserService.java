@@ -38,6 +38,20 @@ public class AdminUserService {
         this.vendorProfileRepository = vendorProfileRepository;
     }
 
+    /** Every account, ordered by e-mail, with the vendor status where one exists. */
+    @Transactional(readOnly = true)
+    public java.util.List<AdminUserResponse> listUsers() {
+        java.util.Map<UUID, VendorStatus> vendorStatuses = new java.util.HashMap<>();
+        for (VendorProfile profile : vendorProfileRepository.findAll()) {
+            vendorStatuses.put(profile.getUser().getId(), profile.getStatus());
+        }
+        return appUserRepository.findAll().stream()
+                .sorted(java.util.Comparator.comparing(AppUser::getEmail))
+                .map(u -> new AdminUserResponse(
+                        u.getId(), u.getEmail(), u.getRole(), vendorStatuses.get(u.getId())))
+                .toList();
+    }
+
     @Transactional
     public AdminUserResponse updateUserRole(UUID userId, Role newRole) {
         if (newRole == null) {

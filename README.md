@@ -76,7 +76,7 @@ Never commit `bazaar/.env`, because it holds your passwords. Git already ignores
    ```
 4. Open **http://localhost:5173**.
 
-With `DEMO_DATA_ENABLED=true`, you can sign in as `staff@bazaar.test`, `customer@bazaar.test` or `vendor.approved@bazaar.test`, using the passwords from your `.env`.
+With `DEMO_DATA_ENABLED=true`, you can sign in as `demo.staff@bazaar.test`, `demo.customer@bazaar.test` or `demo.vendor.approved@bazaar.test`, using the passwords from your `.env`.
 
 ## API Documentation
 
@@ -124,3 +124,16 @@ Team **BeyondBugs**:
 - Essam Alfoori
 - Noor Al Abri
 
+
+## Scanner Decoding Rules
+
+`GET /api/scanner/decode?input=...` is public. Each letter `a`-`y` is 1-25 and `_` is 0. A `z` is 26 and means "keep adding the next character", so `zb` is 28.
+
+**Input ending in `z` (for example `az`, `dz`) is rejected.** The last `z` has no character after it, so the number is incomplete. The API returns `400` with the message `Incomplete encoded number`. A missing `?input=` also returns `400` in the same error format.
+
+## Design Notes
+
+- Orders and invoices store the customer e-mail, and order lines store the product and vendor ids as plain values instead of database links. An order is a record of what happened at purchase time. It must stay unchanged when a product is edited or removed or an account is deleted, so lines keep their own name, price and fee.
+- Scans store the username and a product reference for the same reason: the audit trail must survive later changes.
+- Admins can place orders and see their own orders, like customers.
+- `GET /api/admin/users` lists all accounts, and `GET /api/admin/orders` lists all orders.

@@ -32,7 +32,7 @@ public class OrderController {
     /** Place an order for the authenticated customer. */
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasRole('CUSTOMER')")
+    @PreAuthorize("hasAnyRole('CUSTOMER','ADMIN')")
     public OrderResponse checkout(@Valid @RequestBody OrderRequest request,
                                   Authentication authentication) {
         return orderService.checkout(authentication.getName(), request);
@@ -40,7 +40,7 @@ public class OrderController {
 
     /** List the authenticated customer's own orders. */
     @GetMapping
-    @PreAuthorize("hasRole('CUSTOMER')")
+    @PreAuthorize("hasAnyRole('CUSTOMER','ADMIN')")
     public List<OrderResponse> myOrders(Authentication authentication) {
         return orderService.getMyOrders(authentication.getName());
     }
@@ -52,11 +52,11 @@ public class OrderController {
         return orderService.getVendorLines(authentication.getName());
     }
 
-    /** Fetch a single order (owner or admin). */
+    /** Fetch a single order (owner, staff or admin). */
     @GetMapping("/{id}")
     @PreAuthorize("isAuthenticated()")
     public OrderResponse getOrder(@PathVariable UUID id, Authentication authentication) {
-        return orderService.getOrder(id, authentication.getName(), isAdmin(authentication));
+        return orderService.getOrder(id, authentication.getName(), canViewAnyOrder(authentication));
     }
 
     /** Fetch the invoice attached to an order (owner or admin). */
@@ -64,6 +64,12 @@ public class OrderController {
     @PreAuthorize("isAuthenticated()")
     public InvoiceResponse getOrderInvoice(@PathVariable UUID id, Authentication authentication) {
         return invoiceService.getByOrderId(id, authentication.getName(), isAdmin(authentication));
+    }
+
+    private boolean canViewAnyOrder(Authentication authentication) {
+        return authentication.getAuthorities().stream()
+                .map(GrantedAuthority::getAuthority)
+                .anyMatch(a -> "ROLE_ADMIN".equals(a) || "ROLE_STAFF".equals(a));
     }
 
     private boolean isAdmin(Authentication authentication) {

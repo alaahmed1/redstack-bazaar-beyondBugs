@@ -205,6 +205,34 @@ class VendorAndScannerApiTest {
     }
 
     @Test
+    void missingDecodeInputReturnsCleanErrorJson() throws Exception {
+        mockMvc.perform(get("/api/scanner/decode"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value("Query parameter 'input' is required"));
+    }
+
+    @Test
+    void decodeRejectsInputEndingInZ() throws Exception {
+        for (String input : new String[]{"az", "dz"}) {
+            mockMvc.perform(get("/api/scanner/decode").param("input", input))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.message").value("Incomplete encoded number"));
+        }
+    }
+
+    @Test
+    void onlyAdminCanListUsers() throws Exception {
+        mockMvc.perform(as(createUser(Role.ADMIN), get("/api/admin/users")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].email").exists());
+        for (Role role : new Role[]{Role.CUSTOMER, Role.VENDOR, Role.STAFF}) {
+            mockMvc.perform(as(createUser(role), get("/api/admin/users")))
+                    .andExpect(status().isForbidden());
+        }
+    }
+
+    @Test
     void adminCanSubmitScansAndARepeatedReceiptCountsAgain() throws Exception {
         AppUser admin = createUser(Role.ADMIN);
         Product product = createProduct(createVendor(VendorStatus.APPROVED));
