@@ -40,7 +40,7 @@ Handled errors use `{status, code, message, path}`, including invalid scan seque
 | POST `/api/inventory/scans` | STAFF, ADMIN | `{productId, sequence (max 2000)}`; 400 invalid sequence, 404 unknown product | `{scanId,boxes,unitsAdded,stockNow,scannedBy}` (201) | yes |
 | GET `/api/inventory/scans`, `/{id}` | STAFF, ADMIN | | scan history | no |
 | PATCH `/api/inventory/scans/{id}`, DELETE `/api/inventory/scans` | ADMIN | `{correctedUnits}` for PATCH | | no |
-| GET `/api/scanner/decode` | STAFF, ADMIN | `input` | `number[]` | no |
+| GET `/api/scanner/decode` | public | `input` | `number[]` | yes, on `/decode` |
 
 Product: `{id,name,description,price,stock,category,size,warrantyMonths,material,minAge,currency}`.
 Order: `{orderId,customerEmail,status,createdAt,items:[{productId,productName,category,quantity,unitPrice,lineSubtotal,lineFee}],invoiceNumber,subtotal,feesTotal,vatTotal,grandTotal}`.

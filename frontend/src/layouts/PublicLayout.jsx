@@ -28,6 +28,7 @@ export function PublicLayout() {
         <Logo />
         <nav aria-label="Main">
           <NavLink to="/catalog" className={link}>Catalog</NavLink>
+          <NavLink to="/decode" className={link}>Barcode decoder</NavLink>
           {user?.role === 'CUSTOMER' && <NavLink to="/orders" className={link}>Orders</NavLink>}
           {user && user.role !== 'CUSTOMER' && <NavLink to={homeFor(user)} className={link}>Dashboard</NavLink>}
         </nav>
@@ -53,6 +54,7 @@ export function PublicLayout() {
       <Drawer opened={drawer} onClose={() => setDrawer(false)} size="xs" padding="lg" title="Menu">
         <nav aria-label="Main mobile" style={{ display: 'grid', gap: 4 }}>
           <NavLink to="/catalog" className="bb-sidelink" onClick={() => setDrawer(false)}>Catalog</NavLink>
+          <NavLink to="/decode" className="bb-sidelink" onClick={() => setDrawer(false)}>Barcode decoder</NavLink>
           {user?.role === 'CUSTOMER' && <NavLink to="/orders" className="bb-sidelink" onClick={() => setDrawer(false)}>Orders</NavLink>}
           {user && user.role !== 'CUSTOMER' && <NavLink to={homeFor(user)} className="bb-sidelink" onClick={() => setDrawer(false)}>Dashboard</NavLink>}
           {user && <NavLink to="/account" className="bb-sidelink" onClick={() => setDrawer(false)}>My account</NavLink>}

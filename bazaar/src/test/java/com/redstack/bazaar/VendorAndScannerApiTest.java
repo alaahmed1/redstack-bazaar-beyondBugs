@@ -197,7 +197,7 @@ class VendorAndScannerApiTest {
         mockMvc.perform(get("/api/scanner/decode").param("input", "bbc"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0]").value(5));
-        for (Role role : new Role[]{Role.CUSTOMER, Role.VENDOR, Role.STAFF, Role.ADMIN}) {
+        for (Role role : Role.values()) {
             mockMvc.perform(as(createUser(role), get("/api/scanner/decode").param("input", "bbc")))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$[0]").value(5));
