@@ -11,6 +11,9 @@ const formatDateTime = (value) => (value
   ? new Date(value).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })
   : '-')
 
+// Same limit as ScanCorrectionRequest in the backend.
+const MAX_UNITS = 10_000
+
 // A correction changes stock, so every view that shows stock has to refetch.
 const STOCK_QUERIES = ['scans', 'product', 'products', 'reports']
 
@@ -30,7 +33,14 @@ function ScanDetails({ scanId }) {
   if (scan.error) return <ErrorState error={scan.error} onRetry={scan.refetch} />
 
   const s = scan.data
-  const valid = Number.isInteger(units) && units >= 0
+  // Check the text as typed, so "-3" or "2.5" is rejected rather than altered.
+  const typed = String(units)
+  const whole = /^\d+$/.test(typed)
+  const problem = typed === '' ? null
+    : !whole ? 'Enter a whole number, 0 or more'
+    : Number(typed) > MAX_UNITS ? `Enter ${MAX_UNITS.toLocaleString('en-US')} units or fewer`
+    : null
+  const valid = whole && problem === null
   const rows = [
     ['Product', s.productName ?? '-'],
     ['Product ID', s.productId ?? '-'],
@@ -45,11 +55,13 @@ function ScanDetails({ scanId }) {
       <dl className="bb-specs" style={{ marginTop: 0 }}>
         {rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd style={{ overflowWrap: 'anywhere' }}>{value}</dd></div>)}
       </dl>
-      <form style={{ marginTop: 16 }} onSubmit={(e) => { e.preventDefault(); if (valid && !correct.isPending) correct.mutate(units) }}>
-        <Group align="flex-end" gap="xs">
-          <NumberInput label="Corrected units" min={0} allowDecimal={false} allowNegative={false} style={{ flex: 1 }}
+      <form style={{ marginTop: 16 }} onSubmit={(e) => { e.preventDefault(); if (valid && !correct.isPending) correct.mutate(Number(typed)) }}>
+        <Group align="flex-start" gap="xs">
+          {/* No min, max or character filters: they would silently change what was typed. */}
+          <NumberInput label="Corrected units" error={problem} style={{ flex: 1 }}
             value={units} onChange={(value) => { setUnits(value); correct.reset() }} />
-          <Button type="submit" loading={correct.isPending} disabled={!valid}>Save correction</Button>
+          {/* The margin lines the button up with the input, under its label. */}
+          <Button type="submit" mt={25} loading={correct.isPending} disabled={!valid}>Save correction</Button>
         </Group>
       </form>
       {correct.error && <Alert mt="sm" color="red" radius="md" role="alert" title="Not corrected">{correct.error.message}</Alert>}

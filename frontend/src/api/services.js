@@ -50,6 +50,7 @@ export const scansApi = {
 }
 
 export const adminApi = {
+  users: () => api.get('/admin/users').then(data),
   setUserRole: (userId, role) => api.patch(`/admin/users/${userId}/role`, { role }).then(data),
   vendors: () => api.get('/admin/vendors').then(data),
   // `vendorId` is the vendor profile ID; status is APPROVED or BLOCKED.

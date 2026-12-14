@@ -36,9 +36,10 @@ public class AdminUserController {
     @PreAuthorize("hasRole('ADMIN')")
     public AdminUserResponse updateUserRole(
             @PathVariable UUID id,
-            @Valid @RequestBody UpdateUserRoleRequest request
+            @Valid @RequestBody UpdateUserRoleRequest request,
+            org.springframework.security.core.Authentication authentication
     ) {
-        return adminUserService.updateUserRole(id, request.role());
+        return adminUserService.updateUserRole(id, request.role(), authentication.getName());
     }
 
     @org.springframework.web.bind.annotation.GetMapping("/vendors")
