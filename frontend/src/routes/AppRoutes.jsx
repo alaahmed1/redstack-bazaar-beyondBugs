@@ -10,10 +10,10 @@ import { ProductDetailPage } from '../pages/ProductDetailPage'
 import { CartPage } from '../pages/CartPage'
 import { NoAccessPage, NotFoundPage } from '../pages/StatusPages'
 
-// The shopping pages above load up front. Everything behind a sign-in loads on demand,
-// which keeps charts, tables and the scanner out of the first download.
+// Load secondary pages on demand to keep the storefront bundle smaller.
 const page = (load, name) => lazy(() => load().then((module) => ({ default: module[name] })))
 
+const BarcodeDecoderPage = page(() => import('../pages/BarcodeDecoderPage'), 'BarcodeDecoderPage')
 const CheckoutPage = page(() => import('../pages/CheckoutPage'), 'CheckoutPage')
 const OrderConfirmationPage = page(() => import('../pages/OrderConfirmationPage'), 'OrderConfirmationPage')
 const MyOrdersPage = page(() => import('../pages/MyOrdersPage'), 'MyOrdersPage')
@@ -40,6 +40,7 @@ export function AppRoutes() {
         <Route path="login" element={<HomePage />} />
         <Route path="register" element={<HomePage initialMode="register" />} />
         <Route path="catalog" element={<CatalogPage />} />
+        <Route path="decode" element={<BarcodeDecoderPage />} />
         <Route path="products/:id" element={<ProductDetailPage />} />
         <Route path="cart" element={<CartPage />} />
         <Route path="no-access" element={<NoAccessPage />} />

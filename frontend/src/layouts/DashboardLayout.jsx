@@ -40,7 +40,7 @@ function SideContent({ user, onNavigate, onSignOut }) {
     <>
       <Logo sub={ROLE_LABEL[user.role]} />
       <nav aria-label="Section" style={{ marginTop: 24, display: 'grid', gap: 4 }}>
-        {items.map((item) => (
+        {[...items, { to: '/decode', label: 'Barcode decoder' }].map((item) => (
           <NavLink key={item.to} to={item.to} end={item.end} onClick={onNavigate}
             className={({ isActive }) => `bb-sidelink${isActive ? ' active' : ''}`}>
             {item.label}
