@@ -52,6 +52,20 @@ public class AdminUserService {
                 .toList();
     }
 
+    /**
+     * Role change requested by a signed-in admin. Admins cannot change their own
+     * role: they would lose access in the middle of their session.
+     */
+    @Transactional
+    public AdminUserResponse updateUserRole(UUID userId, Role newRole, String actingEmail) {
+        AppUser account = findUser(userId);
+        if (account.getEmail().equalsIgnoreCase(actingEmail) && newRole != account.getRole()) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "You cannot change your own role");
+        }
+        return updateUserRole(userId, newRole);
+    }
+
     @Transactional
     public AdminUserResponse updateUserRole(UUID userId, Role newRole) {
         if (newRole == null) {

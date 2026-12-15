@@ -29,6 +29,7 @@ const ScannerPage = page(() => import('../pages/ScannerPage'), 'ScannerPage')
 const AdminDashboardPage = page(() => import('../pages/admin/AdminDashboardPage'), 'AdminDashboardPage')
 const AdminReportsPage = page(() => import('../pages/admin/AdminReportsPage'), 'AdminReportsPage')
 const AdminVendorsPage = page(() => import('../pages/admin/AdminVendorsPage'), 'AdminVendorsPage')
+const AdminUsersPage = page(() => import('../pages/admin/AdminUsersPage'), 'AdminUsersPage')
 
 export function AppRoutes() {
   return (
@@ -79,6 +80,7 @@ export function AppRoutes() {
           <Route index element={<AdminDashboardPage />} />
           <Route path="reports" element={<AdminReportsPage />} />
           <Route path="vendors" element={<AdminVendorsPage />} />
+          <Route path="users" element={<AdminUsersPage />} />
           <Route path="products" element={<ManageProductsPage />} />
           <Route path="products/new" element={<ProductFormPage scope="admin" />} />
           <Route path="products/:id/edit" element={<ProductFormPage scope="admin" />} />
